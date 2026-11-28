@@ -10,14 +10,15 @@ import { Tabs } from "@/components/ds/Tabs";
  */
 export function TabPanels({ tabs }: { tabs: { value: string; label: string; content: ReactNode }[] }) {
   const [tab, setTab] = useState(tabs[0].value);
-  const id = useId();
+  const base = useId();
+  const ids = (value: string) => ({ tab: `${base}-tab-${value}`, panel: `${base}-panel-${value}` });
   return (
     <>
       <div style={{ marginBottom: 20 }}>
-        <Tabs variant="line" items={tabs} value={tab} onChange={setTab} />
+        <Tabs variant="line" items={tabs} value={tab} onChange={setTab} ids={ids} />
       </div>
       {tabs.map((t) => (
-        <div key={t.value} id={`${id}-${t.value}`} role="tabpanel" aria-label={t.label} hidden={t.value !== tab}>
+        <div key={t.value} id={ids(t.value).panel} role="tabpanel" aria-labelledby={ids(t.value).tab} hidden={t.value !== tab}>
           {t.content}
         </div>
       ))}

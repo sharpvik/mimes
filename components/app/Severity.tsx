@@ -71,7 +71,8 @@ function Score({ s }: { s: ProblemSeverity }) {
   const voices = s.complaint_themes.length > 0 || s.sources.length > 0;
   const column = { display: "flex", flexDirection: "column", gap: 18, minWidth: 0 } as const;
   return (
-    <div className={voices ? "grid-2" : undefined} style={{ gap: 32, alignItems: "start" }}>
+    // Columns follow the card's own width, not the screen's: it can be narrow beside a sidebar.
+    <div style={{ display: "grid", gridTemplateColumns: voices ? "repeat(auto-fit, minmax(min(100%, 380px), 1fr))" : "minmax(0, 1fr)", gap: 32, alignItems: "start" }}>
       <div style={column}>
         <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
@@ -92,7 +93,7 @@ function Score({ s }: { s: ProblemSeverity }) {
           <Dimension label="Frequency" value={s.frequency_score} why={s.frequency_justification} note={s.expected_cadence} />
         </div>
 
-        <div className="grid-2" style={{ gap: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 14 }}>
           <Fact icon="wrench" title="What people do today" text={s.most_common_workaround} />
           <Fact icon="banknote" title="Money on the table" text={s.economic_signal} />
         </div>

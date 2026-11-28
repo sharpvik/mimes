@@ -76,7 +76,11 @@ function Fields({ state, formAction, pending, values: initial, submitLabel, logo
       {wide ? (
         // What it is on the left; where, and what to test, on the right. One column when narrow.
         <Card padding={24} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "18px 28px" }}>
-          <div style={column}>{name}{idea}</div>
+          <div style={column}>
+            {logo && <LogoField {...logo} error={state.fields?.logo} disabled={pending} />}
+            {name}
+            {idea}
+          </div>
           <div style={column}>
             {where}
             {focusPicker}

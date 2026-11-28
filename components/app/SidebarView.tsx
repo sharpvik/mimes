@@ -87,23 +87,31 @@ function Drawer({ children }: { children: ReactNode }) {
   const drag = useRef<{ id: number; x: number; y: number; dx: number; on: boolean } | null>(null);
   const shown = !compact || open;
 
-  // Any navigation, including tapping the page you're on, puts it away.
-  useEffect(() => setOpen(false), [pathname, setOpen]);
+  // Any navigation, including tapping the page you're on, puts it away; so
+  // does widening past the breakpoint, or it would reopen on the way back.
+  useEffect(() => setOpen(false), [pathname, compact, setOpen]);
   useEffect(() => {
     if (!compact || !open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const el = aside.current;
+    const esc = (e: KeyboardEvent) => {
+      // An open project menu takes this Escape for itself.
+      if (e.key === "Escape" && !el?.querySelector('[role="menu"]')) setOpen(false);
+    };
     document.addEventListener("keydown", esc);
-    // The page underneath stays put while the drawer is over it.
+    // The page underneath stays put, and out of reach of Tab, while the drawer is over it.
     const root = document.documentElement;
     const overflow = root.style.overflow;
     root.style.overflow = "hidden";
-    const el = aside.current;
+    const main = document.querySelector<HTMLElement>(".shell-main");
+    main?.setAttribute("inert", "");
     el?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("keydown", esc);
       root.style.overflow = overflow;
-      // Back to the button that opened it, unless a link already took focus elsewhere.
-      if (el?.contains(document.activeElement)) document.querySelector<HTMLElement>('[aria-controls="sidebar"]')?.focus({ preventScroll: true });
+      main?.removeAttribute("inert");
+      // Back to the button that opened it, unless focus has already gone somewhere real.
+      const at = document.activeElement;
+      if (!at || at === document.body || el?.contains(at)) document.querySelector<HTMLElement>('[aria-controls="sidebar"]')?.focus({ preventScroll: true });
     };
   }, [compact, open, setOpen]);
 

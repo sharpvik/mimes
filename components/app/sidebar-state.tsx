@@ -23,15 +23,19 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
 
 export const useSidebar = () => useContext(SidebarContext);
 
+let query: MediaQueryList | undefined;
+/** One query for the whole page, made on first use (there's no matchMedia on the server). */
+const compactQuery = () => (query ??= matchMedia(COMPACT));
+
 /** True on phone-sized screens, where the sidebar is a drawer. */
 export function useCompact() {
   return useSyncExternalStore(
     (change) => {
-      const mq = matchMedia(COMPACT);
+      const mq = compactQuery();
       mq.addEventListener("change", change);
       return () => mq.removeEventListener("change", change);
     },
-    () => matchMedia(COMPACT).matches,
+    () => compactQuery().matches,
     () => false,
   );
 }
