@@ -1,5 +1,5 @@
-import type { ChatPersona, ChatProject, SegmentType } from "./engine-types";
-import type { PersonaRow, ProjectRow } from "./data";
+import type { SegmentType } from "./engine-types";
+import type { PersonaRow } from "./data";
 
 /** What the UI needs to show one persona, whether or not it has a full profile. */
 export interface PersonaView {
@@ -47,52 +47,6 @@ export function personaView(p: PersonaRow): PersonaView {
 
 export const asList = (v: string[] | string | undefined): string[] =>
   Array.isArray(v) ? v : v ? v.split(/\s*[,;]\s*/).filter(Boolean) : [];
-
-/** The persona as /api/avatar/chat wants it, from whatever we have. */
-export function chatPersona(p: PersonaRow): ChatPersona {
-  const full = p.full_profile;
-  const d = full?.demographics;
-  const ps = full?.psychographics;
-  return {
-    persona_name: full?.name || p.persona_name,
-    occupation: d?.occupation || p.preview?.occupation,
-    age: d?.age,
-    location: d?.location || p.preview?.location,
-    income: d?.income,
-    gender: d?.gender || p.segment.segment_gender,
-    education: d?.education,
-    languages: d?.languages,
-    family_status: d?.family_status,
-    spending_behavior: full?.market_insights?.spending_behavior,
-    solution_narrative: full?.ai_generated_content?.solution_narrative || p.segment.driving_motivation,
-    key_pain_points: ps?.frustrations,
-    psychographics: ps && {
-      goals: ps.goals,
-      values: ps.values,
-      motivations: ps.motivations,
-      frustrations: ps.frustrations,
-    },
-  };
-}
-
-export function chatProject(p: ProjectRow): ChatProject {
-  return {
-    name: p.name,
-    businessIdea: p.business_idea,
-    region: p.region,
-    problem: p.analysis?.problemStatement,
-    solution: p.analysis?.solution,
-    howItWorks: p.analysis?.howItWorks,
-    developmentStage: p.development_stage,
-  };
-}
-
-export function otherPersonas(all: PersonaRow[], exceptId: string) {
-  return all
-    .filter((p) => p.id !== exceptId)
-    .slice(0, 4)
-    .map((p) => ({ persona_name: p.full_profile?.name || p.persona_name, occupation: personaView(p).occupation }));
-}
 
 export function formatSize(n: number | undefined): string {
   if (n == null) return "—";

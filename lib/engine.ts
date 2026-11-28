@@ -1,10 +1,5 @@
 import "server-only";
-import type {
-  ChatRequest,
-  ProjectAnalysis,
-  SegmentAnalysis,
-  SegmentRequest,
-} from "./engine-types";
+import type { ProjectAnalysis, SegmentAnalysis, SegmentRequest } from "./engine-types";
 
 // The engine answers with { success, data | response | error }. Browsers
 // cannot call it (no CORS), so every call goes through here, on the server.
@@ -67,9 +62,4 @@ export async function analyzeProject(input: {
 export async function analyzeSegments(input: SegmentRequest): Promise<SegmentAnalysis> {
   const res = await post<{ data: SegmentAnalysis }>("/api/personas/analyze-segments", input, 300);
   return res.data;
-}
-
-export async function chat(input: ChatRequest): Promise<string> {
-  const res = await post<{ response: string }>("/api/avatar/chat", input, 30);
-  return res.response;
 }
