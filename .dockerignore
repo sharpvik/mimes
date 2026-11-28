@@ -1,0 +1,10 @@
+.git
+.github
+.next
+node_modules
+docs
+npm-debug.log*
+.env*
+.DS_Store
+Dockerfile
+.dockerignore

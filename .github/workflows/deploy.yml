@@ -1,0 +1,44 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # One deploy at a time; a newer push waits rather than racing the older one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      GAGARIN_TOKEN: ${{ secrets.GAGARIN_TOKEN }}
+      # Gagarin project mimes (id 1pinfrki). gg refuses this id as a project
+      # name because it starts with a digit, so the name is used instead.
+      PROJECT: mimes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install gg
+        env:
+          GAGARIN_INSTALL_VERSION: v0.68.0
+        run: |
+          curl -fsSL https://gagarin.cloud/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: log docker in to the gagarin registry
+        run: gg registry login
+
+      - name: build and publish
+        run: gg build "$PROJECT/web:${{ github.sha }}" --push
+
+      - name: release
+        # --deps only ever adds; it makes the first deploy start already
+        # holding DB_* and FILES_*, and is a no-op on every deploy after.
+        run: gg deploy "$PROJECT/web:3000" "web:${{ github.sha }}" --deps db --deps files
+
+      - name: say what the cluster is doing
+        run: gg status "$PROJECT"
