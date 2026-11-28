@@ -23,13 +23,13 @@ export function Shell({ projectId, children }: { projectId?: Promise<string>; ch
 async function Sidebar({ projectId }: { projectId?: Promise<string> }) {
   await connection();
   const id = projectId ? await projectId : undefined;
-  const [projects, project, personas, recent, openPoints] = await Promise.all([
+  const [projects, personas, recent, openPoints] = await Promise.all([
     data.listProjects(),
-    id ? data.getProject(id) : undefined,
     id ? data.listPersonas(id) : [],
     id ? data.recentInterviews(id, 3) : [],
     id ? data.countOpenActionPoints(id) : 0,
   ]);
+  const project = projects.find((p) => p.id === id);
   const byId = new Map(personas.map((p) => [p.id, personaView(p)]));
   return (
     <SidebarView

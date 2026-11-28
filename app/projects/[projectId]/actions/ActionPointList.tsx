@@ -52,7 +52,7 @@ function Point({ projectId, point: p, people, onStatus }: { projectId: string; p
   const [all, setAll] = useState(false);
   const impact = IMPACT[p.impact];
   const quotes = all ? p.evidence : p.evidence.slice(-QUOTES_SHOWN);
-  const voices = new Set(p.evidence.map((e) => e.persona_id)).size;
+  const voices = new Set(p.evidence.map((e) => e.persona_name)).size;
   return (
     <Card padding={22} style={{ display: "flex", flexDirection: "column", gap: 14, opacity: p.status === "open" ? 1 : 0.75 }}>
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -78,15 +78,17 @@ function Point({ projectId, point: p, people, onStatus }: { projectId: string; p
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border-subtle)", paddingTop: 14 }}>
         {quotes.map((e, i) => {
-          const who = people[e.persona_id];
-          const href = e.panel_round_id ? `/projects/${projectId}/panel` : `/projects/${projectId}/interviews/${e.persona_id}`;
+          // A persona replaced by regenerated segments keeps its name; its interview is gone.
+          const who = e.persona_id ? people[e.persona_id] : undefined;
+          const href = !who ? undefined : e.panel_round_id ? `/projects/${projectId}/panel` : `/projects/${projectId}/interviews/${e.persona_id}`;
           return (
             <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-              <PersonaAvatar name={who?.name ?? "?"} src={who?.src} size={28} />
+              <PersonaAvatar name={who?.name ?? e.persona_name} src={who?.src} size={28} />
               <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                 <span style={{ font: "400 14px/20px var(--font-sans)", color: "var(--text-primary)", textWrap: "pretty" }}>&ldquo;{e.quote}&rdquo;</span>
                 <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>
-                  {who?.name ?? "A former persona"}{who?.occupation ? `, ${who.occupation}` : ""} · <Link href={href}>{e.panel_round_id ? "panel" : "interview"}</Link>
+                  {who?.name ?? e.persona_name}{who?.occupation ? `, ${who.occupation}` : ""}
+                  {href ? <> · <Link href={href}>{e.panel_round_id ? "panel" : "interview"}</Link></> : " · from personas you had before regenerating segments"}
                 </span>
               </div>
             </div>

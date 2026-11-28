@@ -65,7 +65,9 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
     setMsgs((m) => [...m, { id: pendingId, role: "user", content: text, pending: true }]);
     setTyping(true);
     const res = await sendInterviewMessageAction(projectId, p.id, text);
-    if (!apply(res, pendingId)) setMsgs((m) => m.filter((x) => x.id !== pendingId));
+    if (apply(res, pendingId)) return true;
+    setMsgs((m) => m.filter((x) => x.id !== pendingId));
+    return false;
   };
 
   return (

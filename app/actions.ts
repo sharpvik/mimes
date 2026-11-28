@@ -62,7 +62,11 @@ export async function createProjectAction(_: FormState, form: FormData): Promise
   const logo = await readLogo(form);
   if (logo.error) return { fields: { logo: logo.error }, values: input };
   const id = await data.createProject(input);
-  await Promise.all([saveLogo(id, logo), analyze(id, input)]);
+  // The project exists from here on: a failed logo upload must not send the founder back to create it twice.
+  await Promise.all([
+    saveLogo(id, logo).catch((e) => console.error("logo upload failed", id, e)),
+    analyze(id, input),
+  ]);
   redirect(`/projects/${id}`);
 }
 
@@ -168,7 +172,7 @@ export async function setPanelMemberAction(projectId: string, personaId: string,
   refresh();
 }
 
-export async function askPanelAction(projectId: string, question: string): Promise<{ roundId?: string; error?: string }> {
+export async function askPanelAction(projectId: string, question: string): Promise<{ roundId?: string; personaIds?: string[]; error?: string }> {
   const q = question.trim().slice(0, MAX_MESSAGE);
   if (!q) return { error: "Type a question first." };
   const p = await data.getProject(projectId);
@@ -176,7 +180,7 @@ export async function askPanelAction(projectId: string, question: string): Promi
   const personas = await data.listPersonas(projectId);
   const ids = p.panel_persona_ids.filter((id) => personas.some((x) => x.id === id));
   if (!ids.length) return { error: "Add a few personas to the panel first." };
-  return { roundId: await data.createPanelRound(projectId, q, ids) };
+  return { roundId: await data.createPanelRound(projectId, q, ids), personaIds: ids };
 }
 
 export async function answerPanelAction(
@@ -193,8 +197,13 @@ export async function answerPanelAction(
     result = { error: chatMessage(e) };
   }
   await data.savePanelAnswer(roundId, personaId, result);
-  // The last answer in (or failure) hands the whole round to the action-point reader.
-  if (await data.claimPanelRoundPoints(roundId)) after(() => pointsFromPanel(projectId, roundId, round.question));
+  if (round.points_status !== "none") {
+    // The round was already read without this answer (it had failed); read the retry on its own.
+    if ("content" in result) after(() => pointsFromPanel(projectId, roundId, round.question, personaId));
+  } else if (await data.claimPanelRoundPoints(roundId)) {
+    // The last answer in (or failure) hands the whole round to the action-point reader.
+    after(() => pointsFromPanel(projectId, roundId, round.question));
+  }
   return result;
 }
 

@@ -55,7 +55,8 @@ export function TypingIndicator({ name = "", src }: { name?: string; src?: strin
 export function Composer({ placeholder = "Ask anything…", suggestions = [], onSend, disabled }: {
   placeholder?: string;
   suggestions?: string[];
-  onSend: (text: string) => void;
+  /** Resolving to false (a failed send) puts the text back, unless something new was typed meanwhile. */
+  onSend: (text: string) => void | Promise<boolean | void>;
   disabled?: boolean;
 }) {
   const [v, setV] = useState("");
@@ -63,8 +64,8 @@ export function Composer({ placeholder = "Ask anything…", suggestions = [], on
   const send = (t?: string) => {
     const s = (t ?? v).trim();
     if (!s || disabled) return;
-    onSend(s);
     setV("");
+    Promise.resolve(onSend(s)).then((ok) => { if (ok === false) setV((cur) => cur || s); });
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
