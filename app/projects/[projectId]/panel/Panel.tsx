@@ -64,7 +64,7 @@ export function Panel({ projectId, members, people, initial }: {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - 80px)" }}>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - var(--shell-chrome))" }}>
       <PageHeader eyebrow="Panel" title="Ask everyone at once" sub="Same question, every persona. Handy for pricing checks and quick reactions to a concept."
         actions={<Button variant="secondary" icon="user-plus" onClick={() => router.push(`/projects/${projectId}/personas`)}>Edit panel</Button>} />
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>

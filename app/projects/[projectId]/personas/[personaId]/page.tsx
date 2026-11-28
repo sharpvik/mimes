@@ -18,7 +18,7 @@ import * as data from "@/lib/data";
 import type { Persona } from "@/lib/engine-types";
 import { asList, formatSize, personaView } from "@/lib/persona";
 import { portraitsEnabled } from "@/lib/portraits";
-import { ProfileTabs } from "./ProfileTabs";
+import { TabPanels } from "@/components/app/TabPanels";
 
 export const metadata: Metadata = { title: "Persona" };
 
@@ -61,7 +61,7 @@ async function Profile({ params }: Pick<PageProps<"/projects/[projectId]/persona
             <p style={{ margin: "6px 0 0", font: "400 16px/24px var(--font-sans)", color: "var(--text-primary)", textWrap: "pretty", maxWidth: 620 }}>{row.segment.driving_motivation}</p>
           )}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "flex-end" }}>
+        <div className="persona-hero-actions" style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "flex-end" }}>
           {v.confidence != null && <ConfidenceMeter value={v.confidence} />}
           <Link href={`${base}/interviews/${row.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 48, padding: "0 24px", borderRadius: 999, background: "var(--accent)", color: "var(--text-on-accent)", font: "600 15px/1 var(--font-sans)", textDecoration: "none", boxShadow: "var(--shadow-1)" }}>
             <Icon name="message-circle" size={18} />
@@ -217,7 +217,7 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
       ),
     },
   ];
-  return <ProfileTabs tabs={tabs} />;
+  return <TabPanels tabs={tabs} />;
 }
 
 function Fact({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
