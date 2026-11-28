@@ -41,13 +41,15 @@ export interface Segment {
   name: string;
   description?: string;
   estimated_size?: number;
+  /** These three are 0–1, but the engine sends 0 for all of them: read them with segmentScore(). */
   market_share_potential?: number;
-  priority_score?: number;
   accessibility_score?: number;
   business_fit_score?: number;
+  priority_score?: number;
   key_characteristics?: Record<string, unknown>;
   segment_gender?: string;
   persona_name: string;
+  /** Documented here, but the engine sends these on the preview persona only. */
   driving_motivation?: string;
   segment_type?: SegmentType;
 }
@@ -95,7 +97,8 @@ export interface Persona {
   market_insights?: {
     segment_size?: number | string;
     market_share?: number | string;
-    growth_potential?: string;
+    /** 0–1 from the engine. */
+    growth_potential?: number | string;
     competitive_threats?: string[] | string;
     marketing_channels?: string[];
     avg_customer_value?: number | string;
@@ -105,7 +108,7 @@ export interface Persona {
     bio?: string;
     solution_narrative?: string;
     pain_point_analysis?: string;
-    channel_recommendations?: string;
+    channel_recommendations?: string[] | string;
     competitive_positioning?: string;
   };
 }

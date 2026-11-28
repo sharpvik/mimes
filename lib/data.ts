@@ -249,7 +249,8 @@ export async function saveSegments(id: string, result: SegmentAnalysis): Promise
            segment, preview, full_profile, full_status)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
-          id, i + 1, seg.segment_id, seg.name, seg.persona_name, seg.segment_type ?? "Consumer",
+          // The engine types the preview, not the segment.
+          id, i + 1, seg.segment_id, seg.name, seg.persona_name, seg.segment_type ?? preview?.segment_type ?? "Consumer",
           seg, preview, full, full ? "ready" : "none",
         ],
       );

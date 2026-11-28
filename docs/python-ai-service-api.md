@@ -134,7 +134,7 @@ Runs segmentation, preview generation, and full persona generation in one reques
 | `data.workflow_type` | string | `multi_segment_analysis` |
 | `data.subscription_tier` | string | Echo of the request value |
 | `data.analysis_summary.total_segments_identified` | integer | |
-| `data.analysis_summary.preview_personas_generated` | integer | |
+| `data.analysis_summary.preview_personas_generated` | integer | Can be fewer than the segments (5 for 6 observed); a segment may have no preview |
 | `data.analysis_summary.full_personas_generated` | integer | |
 | `data.analysis_summary.processing_time` | number | Seconds |
 | `data.analysis_summary.confidence_score` | number | 0–1 |
@@ -161,15 +161,15 @@ Runs segmentation, preview generation, and full persona generation in one reques
 | `name` | string | Segment name |
 | `description` | string | Segment narrative |
 | `estimated_size` | integer | Population estimate |
-| `market_share_potential` | number | Obtainable share, 0–1 |
-| `priority_score` | number | Generation order, highest first |
-| `accessibility_score` | number | Ease of reach, 0–1 |
-| `business_fit_score` | number | 0–1 |
-| `key_characteristics` | object | `problem_intensity`, `decision_authority`, `budget_range`, `tech_comfort`, `segment_gender` |
+| `market_share_potential` | number | Obtainable share, 0–1. Always `0`: not computed |
+| `priority_score` | number | Generation order, highest first; 0–1, ties possible |
+| `accessibility_score` | number | Ease of reach, 0–1. Always `0`: not computed |
+| `business_fit_score` | number | 0–1. Always `0`: not computed |
+| `key_characteristics` | object | Free-text strings: `problem_intensity`, `decision_authority`, `budget_range`, `tech_comfort`, `risk_tolerance`, `time_horizon` |
 | `segment_gender` | string | `Male`, `Female`, or `Mixed` |
 | `persona_name` | string | Unique persona name for this segment — persist and resubmit it |
-| `driving_motivation` | string | Why the segment needs the solution |
-| `segment_type` | string | `Consumer`, `Business`, or `Supplier` |
+
+Segments carry neither `driving_motivation` nor `segment_type`; read both from the segment's `PreviewPersona` (2.2.2), matched by `segment_id`. Treat a `0` score as missing, not as a low score.
 
 #### 2.2.2 `PreviewPersona`
 
@@ -178,10 +178,10 @@ Runs segmentation, preview generation, and full persona generation in one reques
 | `preview_name` | string | ≤50 characters; equals the segment's `persona_name` |
 | `occupation` | string | ≤45 characters |
 | `location` | string | ≤45 characters; city within the target region |
-| `segment_type` | string | Mirrors the segment |
+| `segment_type` | string | `Consumer`, `Business`, or `Supplier`; the only place the type is given. Observed `Consumer` even for a supplier-side segment (caregivers) |
 | `segment_id` | string | Segment reference |
 | `segment_name` | string | Segment display name |
-| `driving_motivation` | string | Segment motivation |
+| `driving_motivation` | string | Why the segment needs the solution; the only place it is given |
 | `estimated_size` | integer | Population estimate |
 | `preview_description` | string | One-sentence rationale |
 | `preview_metadata` | object | `generation_time` (Unix seconds), `model_version`, `preview_number`, `source_segment` |
@@ -195,8 +195,8 @@ Runs segmentation, preview generation, and full persona generation in one reques
 | `metadata` | object | `segment_name`, `segment_classification` (B2B/B2C), `generation_time`, `model_version`, `persona_number`, optional `population_calculation_factors` |
 | `demographics` | object | `age`, `location`, `education`, `family_status`, `occupation`, `gender`, `languages` (comma-separated string), `income`, `income_source` |
 | `psychographics` | object | `goals` (3), `values`, `motivations` (6), `frustrations` (3), `personality_traits`, `lifestyle_preferences` |
-| `market_insights` | object | `segment_size`, `market_share`, `growth_potential`, `competitive_threats`, `marketing_channels` (5), `avg_customer_value`, `spending_behavior` |
-| `ai_generated_content` | object | `bio`, `solution_narrative`, `pain_point_analysis`, `channel_recommendations`, `competitive_positioning` |
+| `market_insights` | object | `segment_size` (integer), `market_share` (number; `0`), `growth_potential` (number, 0–1), `competitive_threats` (string[]), `marketing_channels` (string[], 5), `avg_customer_value` (number, no currency), `spending_behavior` (string) |
+| `ai_generated_content` | object | `bio`, `solution_narrative`, `pain_point_analysis`, `competitive_positioning` (strings); `channel_recommendations` (string[], 5) |
 
 B2B/B2C classification is available only at `metadata.segment_classification`; it is not a top-level field.
 

@@ -10,7 +10,7 @@ import { Notice, PageHeader, PageSkeleton } from "@/components/app/PageHeader";
 import { TypingDots } from "@/components/ds/chat";
 import { Icon } from "@/components/ds/Icon";
 import * as data from "@/lib/data";
-import { formatSize, personaView } from "@/lib/persona";
+import { formatSize, painLevel, personaView, urgencyLevel } from "@/lib/persona";
 import { RegenerateButton, SegmentList } from "./SegmentList";
 
 export const metadata: Metadata = { title: "Segments" };
@@ -38,8 +38,8 @@ async function Segments({ params }: Pick<PageProps<"/projects/[projectId]/segmen
     segmentType: x.segment_type,
     personaName: personaView(x).name,
     personaSrc: personaView(x).portraitUrl,
-    businessFit: x.segment.business_fit_score,
-    accessibility: x.segment.accessibility_score,
+    pain: painLevel(x.segment.key_characteristics?.problem_intensity),
+    urgency: urgencyLevel(x.segment.key_characteristics?.time_horizon),
     size: formatSize(x.segment.estimated_size),
   }));
   return (
@@ -48,7 +48,7 @@ async function Segments({ params }: Pick<PageProps<"/projects/[projectId]/segmen
       <PageHeader
         eyebrow="Segments"
         title="Who you should talk to"
-        sub={`Ranked by how well each group fits ${p.name} and how easy they are to reach. Each one comes with a persona you can interview.`}
+        sub={`Ranked by how promising each group looks for ${p.name}. Each one comes with a persona you can interview.`}
         actions={rows.length > 0 && !running && (
           <>
             <RegenerateButton action={find} />

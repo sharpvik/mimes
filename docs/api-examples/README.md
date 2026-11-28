@@ -11,15 +11,14 @@ chained the way the app would make them, around one realistic project
 
 | File | Endpoint | Status | Time |
 |---|---|---|---|
-| [`01-projects-analyze.json`](01-projects-analyze.json) | `POST /api/projects/analyze` | `200` | 8.7 s |
-| [`02-personas-analyze-segments.json`](02-personas-analyze-segments.json) | `POST /api/personas/analyze-segments` | **`500`** | 0.2 s |
-| [`03-avatar-chat-start.json`](03-avatar-chat-start.json) | `POST /api/avatar/chat` (`isStart: true`) | `200` | 1.6 s |
-| [`04-avatar-chat-message.json`](04-avatar-chat-message.json) | `POST /api/avatar/chat` (question + history) | `200` | 3.7 s |
+| [`01-projects-analyze.json`](01-projects-analyze.json) | `POST /api/projects/analyze` | `200` | 8.8 s |
+| [`02-personas-analyze-segments.json`](02-personas-analyze-segments.json) | `POST /api/personas/analyze-segments` | `200` | 104 s |
+| [`03-avatar-chat-start.json`](03-avatar-chat-start.json) | `POST /api/avatar/chat` (`isStart: true`) | `200` | 1.4 s |
+| [`04-avatar-chat-message.json`](04-avatar-chat-message.json) | `POST /api/avatar/chat` (question + history) | `200` | 2.9 s |
 
 `01` feeds the `project` object of `03`/`04` (`problem`, `solution`,
-`howItWorks`). `02` was meant to supply the persona for the chat; because it
-failed, `03`/`04` use a hand-written persona in the documented `Persona` shape
-(Priya Raman, see `record.mjs`).
+`howItWorks`). `02` supplies the persona they chat with (its one full persona)
+and the other personas named in the chat.
 
 To record again: `node docs/api-examples/record.mjs` (Node 18+). It makes real
 model calls and overwrites these files.
@@ -31,21 +30,28 @@ model calls and overwrites these files.
   every request needs a Google OIDC ID token and is otherwise rejected with
   `401`. Requests with a bogus bearer token, or with the API key in
   `Authorization`, `X-API-Key`, `x-goog-api-key` or `?key=`, behave identically.
-- **`/api/personas/analyze-segments` is broken.** It answers `500` in ~0.2 s,
-  before any model call, for every body tried (including a minimal
-  `{"business_idea": "...", "region": "United States"}`):
-
-  ```json
-  {"error": "Multi-segment workflow failed: name 'get_provider_mode' is not defined", "success": false}
-  ```
-
-  That is a Python `NameError` in the deployed service, not a problem with the
-  request. Needs a fix on the service side.
+- **Segments are not scored.** `business_fit_score`, `accessibility_score` and
+  `market_share_potential` are `0` on every segment, in this recording and in
+  an earlier call the same day. Only `priority_score` carries a value. The
+  segments table shows pain and urgency instead, read from the level that opens
+  `key_characteristics.problem_intensity` ("High - …") and the time phrase in
+  `key_characteristics.time_horizon` ("Immediate", "within weeks", "Long-term").
+- **Segments lack `segment_type` and `driving_motivation`.** Both come only on
+  the matching preview persona (by `segment_id`). That `segment_type` was
+  `Consumer` for every preview, including the caregivers who would supply the
+  service.
+- **Fewer previews than segments.** 6 segments came with 5 preview personas;
+  the sixth segment has no preview.
+- **Full persona types differ.** `market_insights.growth_potential` is a 0–1
+  number, not a string, `market_share` is `0`, and
+  `ai_generated_content.channel_recommendations` is a string array.
+- **`/api/personas/analyze-segments` was broken earlier on 2026-11-28.** It
+  answered `500` before any model call with
+  `name 'get_provider_mode' is not defined`; it is fixed now.
 - **`shortDescription` is hard-truncated, not written to fit.** It came back as
-  exactly 100 characters ending in `...` mid-word ("…via a subsc..."). Display
+  exactly 100 characters ending in `...` mid-word ("…via a s..."). Display
   it as-is or generate your own; do not expect a complete sentence.
-- **Chat replies can exceed 2–4 sentences.** The reply in `04` is five sentences
-  over two paragraphs.
+- **Chat replies can exceed 2–4 sentences.** The reply in `04` is six sentences over two paragraphs.
 - **Base URL.** The reference shows `di11a-ai-engine-<hash>-uc.a.run.app`; the
   service actually used is `boris-ai-engine-886709362452.us-central1.run.app`.
 

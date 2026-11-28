@@ -1,8 +1,8 @@
 {
   "endpoint": "POST /api/personas/analyze-segments",
-  "sent_at": "2026-11-28T08:50:28.846Z",
-  "status": 500,
-  "duration_s": 0.2,
+  "sent_at": "2026-11-28T13:50:50.307Z",
+  "status": 200,
+  "duration_s": 103.73,
   "request": {
     "business_idea": "A subscription app that matches adult children with vetted, background-checked in-home caregivers for their aging parents. Families book recurring shifts, caregivers log visit notes, medications and mood after each visit, and the whole family gets a shared timeline and alerts. Revenue is a monthly membership plus a 15% booking fee on caregiver hours.",
     "project_name": "Kinfolk Care",
@@ -11,7 +11,418 @@
     "max_full_personas": 1
   },
   "response": {
-    "error": "Multi-segment workflow failed: name 'get_provider_mode' is not defined",
-    "success": false
+    "data": {
+      "analysis_summary": {
+        "confidence_score": 0.85,
+        "full_personas_generated": 1,
+        "preview_personas_generated": 5,
+        "processing_time": 103.52542805671692,
+        "total_segments_identified": 6
+      },
+      "full_personas": [
+        {
+          "ai_generated_content": {
+            "bio": "David is a VP of Software Engineering based in West Lake Hills, Austin, TX, holding a Master's in Computer Science with over two decades of experience leading high-performing tech teams. In his role, he oversees complex software development lifecycles, manages large engineering departments, and drives strategic technical initiatives, facing constant demands on his time and mental energy. His family situation, as a married father of two with aging parents living independently nearby, significantly influences his decision-making approach, pushing him towards efficient, reliable solutions. He is particularly interested in solutions that offer professional vetting, seamless digital management, and peace of mind. David typically evaluates new tools based on their ability to integrate into his busy life, provide clear value, and offer a high degree of reliability and transparency.",
+            "channel_recommendations": [
+              "LinkedIn ads",
+              "Content marketing"
+            ],
+            "competitive_positioning": "David would choose this subscription app over alternatives because it directly addresses his core need for professional vetting and efficient, tech-enabled oversight. Traditional agencies often lack the seamless digital communication and real-time updates he expects, while independent caregivers lack the guaranteed vetting and backup support. The app's integrated timeline, alerts, and detailed visit logs provide the transparency and peace of mind he values, allowing him to delegate care management without sacrificing control or quality, a critical differentiator for someone with his high-pressure professional demands.",
+            "pain_point_analysis": "Their biggest challenges and frustrations related to the specific problem 'A subscription app that matches adult children with vetted, background-checked in-home caregivers for their aging parents. Families book recurring shifts, caregivers log visit notes, medications and mood after each visit, and the whole family gets a shared timeline and alerts. Revenue is a monthly membership plus a 15% booking fee on caregiver hours.' solves include the overwhelming time commitment required to find, vet, and manage caregivers; the constant worry about the quality and reliability of care when he cannot personally oversee it; the guilt associated with not being able to provide hands-on care due to professional demands; and the lack of a centralized, transparent system to track his parents' daily well-being and care activities, leading to fragmented information and increased stress.",
+            "solution_narrative": "David faces immense time constraints and mental bandwidth limitations in his role as VP of Software Engineering, making personal coordination of his parents' care unsustainable. The subscription app addresses this by providing a professionally vetted caregiver network, eliminating the time-consuming search and background checks. Its recurring shift booking, detailed visit notes, medication logs, and shared family timeline automate oversight and communication, freeing David from daily management. This allows him to focus on his demanding executive responsibilities, knowing his parents are well-cared for and he has real-time, consolidated updates at his fingertips, directly solving his need for efficient, reliable care management."
+          },
+          "confidence_score": 1,
+          "demographics": {
+            "age": "48",
+            "education": "Master's Degree in Computer Science",
+            "family_status": "Married with two school-aged children, caring for elderly parents (70s) living independently nearby.",
+            "gender": "Male",
+            "income": "$200,000-$250,000/yr",
+            "income_source": "US Bureau of Labor Statistics (BLS) / Levels.fyi (Austin, TX)",
+            "languages": "English, Spanish",
+            "location": "West Lake Hills, Austin, TX",
+            "occupation": "VP of Software Engineering"
+          },
+          "market_insights": {
+            "avg_customer_value": 2500,
+            "competitive_threats": [
+              "Traditional in-home care agencies (less tech-integrated)",
+              "Independent caregivers found via referrals (less vetting)",
+              "Family members taking on the burden (unsustainable)"
+            ],
+            "growth_potential": 0.8,
+            "market_share": 0,
+            "marketing_channels": [
+              "LinkedIn (targeted ads to tech/exec roles)",
+              "Tech industry newsletters and blogs",
+              "Financial planning and wealth management seminars",
+              "Podcast sponsorships (business, tech, lifestyle)",
+              "Local Austin community groups for professionals"
+            ],
+            "segment_size": 2500,
+            "spending_behavior": "Values quality, reliability, and time-saving solutions above all else. Willing to pay a premium for professional vetting, seamless digital experience, and peace of mind. Seeks solutions that integrate easily into their busy life and provide clear ROI in terms of reduced stress and time saved."
+          },
+          "metadata": {
+            "generation_time": 1795873953.932474,
+            "model_version": "gemini-2.5-flash",
+            "persona_number": 1,
+            "population_calculation_factors": {
+              "F_Behavioral": {
+                "calculated_f_behavioral": "0.35",
+                "decision_authority": {
+                  "budget_control_likelihood": "0.20",
+                  "decision_influence_level": "0.80",
+                  "purchase_authority_percentage": "0.30"
+                },
+                "problem_intensity": {
+                  "current_pain_level": "0.80",
+                  "problem_awareness": "0.75",
+                  "solution_urgency": "0.65"
+                },
+                "purchase_willingness": {
+                  "budget_allocation_likelihood": "0.40",
+                  "roi_expectation_alignment": "0.85",
+                  "willingness_to_pay": "0.50"
+                }
+              },
+              "F_Demographic": {
+                "calculated_f_demographic": "0.008",
+                "education_alignment": {
+                  "college_plus_percentage": "0.58",
+                  "professional_education_fit": "0.75",
+                  "skill_availability_factor": "0.85"
+                },
+                "income_alignment": {
+                  "disposable_income_factor": "0.85",
+                  "spending_capacity": "0.75",
+                  "target_income_bracket_percentage": "0.22"
+                },
+                "role_density": {
+                  "career_stage_alignment": "0.85",
+                  "industry_concentration": "0.55",
+                  "target_role_concentration": "0.035"
+                }
+              },
+              "F_Geographic": {
+                "calculated_f_geographic": "0.85",
+                "demographic_distribution": {
+                  "age_25_34_percentage": "0.19",
+                  "age_35_44_percentage": "0.16",
+                  "age_45_54_percentage": "0.13",
+                  "regional_age_factor": "1.05"
+                },
+                "economic_factors": {
+                  "business_spending_index": "1.10",
+                  "economic_growth_rate": "0.04",
+                  "median_household_income": "$96000",
+                  "purchasing_power_index": "1.05"
+                },
+                "infrastructure_factors": {
+                  "digital_payment_adoption": "0.88",
+                  "high_speed_internet_penetration": "0.93",
+                  "mobile_internet_access": "0.97",
+                  "technology_adoption_rate": "0.85"
+                }
+              },
+              "P_base_data": {
+                "confidence_score": "0.88",
+                "data_recency": "2024-Q3",
+                "data_sources": [
+                  "US Census Bureau",
+                  "Austin Chamber of Commerce",
+                  "LinkedIn Insights"
+                ],
+                "target_role_population": "20000",
+                "total_adult_population": "1900000"
+              },
+              "calculation_metadata": {
+                "confidence_level": "0.90",
+                "formula": "P_s = P_base × F_Geographic × F_Demographic × F_Behavioral",
+                "methodology_attribution": "AI-driven Austin, Texas, United States demographic and economic analysis with authoritative data sources",
+                "regional_specificity": "High",
+                "sequential_calculation": {
+                  "step_1_p_base": 20000,
+                  "step_2_after_geographic": 17000,
+                  "step_3_after_demographic": 136,
+                  "step_4_final_p_s": 48
+                }
+              }
+            },
+            "segment_classification": "B2C",
+            "segment_name": "The Overwhelmed Professional"
+          },
+          "name": "David CareLead",
+          "psychographics": {
+            "frustrations": [
+              "Constant interruptions during work hours for urgent care coordination or caregiver issues.",
+              "Lack of trusted, professionally vetted caregiver options, leading to anxiety about quality and safety.",
+              "Information silos and fragmented communication channels regarding parents' daily care, medications, and mood."
+            ],
+            "goals": [
+              "Ensure parents' safety and well-being without daily personal oversight or career impact.",
+              "Streamline all aspects of parental care coordination into a single, reliable digital platform.",
+              "Maintain professional performance and personal life quality by offloading care management burden."
+            ],
+            "lifestyle_preferences": [
+              "Leveraging technology for efficiency and convenience",
+              "Outsourcing non-core tasks to professionals",
+              "Prioritizing family time and personal well-being"
+            ],
+            "motivations": [
+              "Reduce guilt about not being physically present for parents.",
+              "Reclaim personal time lost to care coordination.",
+              "Maintain career trajectory without caregiving distractions.",
+              "Ensure parents receive high-quality, vetted care.",
+              "Simplify complex logistical challenges of elder care.",
+              "Gain transparency and real-time updates on parents' status."
+            ],
+            "personality_traits": [
+              "Results-oriented",
+              "Pragmatic",
+              "Tech-savvy",
+              "Delegator"
+            ],
+            "values": [
+              "Efficiency",
+              "Reliability",
+              "Peace of mind",
+              "Professionalism",
+              "Family well-being"
+            ]
+          }
+        }
+      ],
+      "preview_personas": [
+        {
+          "driving_motivation": "Peace of mind & time efficiency for parent care.",
+          "estimated_size": 2500,
+          "location": "Austin, TX",
+          "occupation": "Tech Executive",
+          "preview_description": "Seeks efficient, vetted care to ease parent worry.",
+          "preview_metadata": {
+            "generation_time": 1795873885.3198216,
+            "model_version": "gemini-2.5-flash",
+            "preview_number": 1,
+            "source_segment": "The Overwhelmed Professional"
+          },
+          "preview_name": "David CareLead",
+          "segment_id": "overwhelmed_professional",
+          "segment_name": "The Overwhelmed Professional",
+          "segment_type": "Consumer"
+        },
+        {
+          "driving_motivation": "Steady work, fair pay, schedule control",
+          "estimated_size": 2500,
+          "location": "Austin, TX",
+          "occupation": "Certified Pro Caregiver",
+          "preview_description": "Needs platform for steady work, fair pay, control.",
+          "preview_metadata": {
+            "generation_time": 1795873896.1567507,
+            "model_version": "gemini-2.5-flash",
+            "preview_number": 2,
+            "source_segment": "The Experienced Professional Caregiver"
+          },
+          "preview_name": "Maria ProCare",
+          "segment_id": "experienced_caregiver",
+          "segment_name": "The Experienced Professional Caregiver",
+          "segment_type": "Consumer"
+        },
+        {
+          "driving_motivation": "Alleviate distance-induced anxiety & guilt",
+          "estimated_size": 2000,
+          "location": "Chicago, Illinois, USA",
+          "occupation": "Remote Care Coordinator",
+          "preview_description": "Needs transparent care updates to ease guilt.",
+          "preview_metadata": {
+            "generation_time": 1795873907.9633522,
+            "model_version": "gemini-2.5-flash",
+            "preview_number": 3,
+            "source_segment": "The Long-Distance Caregiver"
+          },
+          "preview_name": "Jennifer ConnectLink",
+          "segment_id": "long_distance_caregiver",
+          "segment_name": "The Long-Distance Caregiver",
+          "segment_type": "Consumer"
+        },
+        {
+          "driving_motivation": "Prevent family conflict via organized care",
+          "estimated_size": 1500,
+          "location": "Austin, Texas, United States",
+          "occupation": "Family Care Logistics Manager",
+          "preview_description": "Needs a solution to simplify complex family care.",
+          "preview_metadata": {
+            "generation_time": 1795873918.5263026,
+            "model_version": "gemini-2.5-flash",
+            "preview_number": 4,
+            "source_segment": "The Family Coordinator"
+          },
+          "preview_name": "Rebecca FamilyHub",
+          "segment_id": "family_coordinator",
+          "segment_name": "The Family Coordinator",
+          "segment_type": "Consumer"
+        },
+        {
+          "driving_motivation": "Affordable, reliable parent care",
+          "estimated_size": 3000,
+          "location": "Austin, TX",
+          "occupation": "Budget Manager",
+          "preview_description": "Needs affordable, vetted care for aging parent.",
+          "preview_metadata": {
+            "generation_time": 1795873929.4223402,
+            "model_version": "gemini-2.5-flash",
+            "preview_number": 5,
+            "source_segment": "The Budget-Conscious but Concerned"
+          },
+          "preview_name": "Chris WiseCare",
+          "segment_id": "budget_conscious_concerned",
+          "segment_name": "The Budget-Conscious but Concerned",
+          "segment_type": "Consumer"
+        }
+      ],
+      "segmentation_data": {
+        "all_segments": [
+          {
+            "accessibility_score": 0,
+            "business_fit_score": 0,
+            "description": "This segment consists of adult children with high-pressure jobs, often in tech or executive roles, who lack the time or mental bandwidth to personally coordinate and oversee their aging parents' care. They prioritize peace of mind, professional vetting, and efficient communication tools.",
+            "estimated_size": 2500,
+            "key_characteristics": {
+              "budget_range": "$3500-$5500/month (including care, membership, and fees)",
+              "decision_authority": "Sole decision-maker, but may consult with spouse; values efficiency and quality.",
+              "problem_intensity": "High - constant worry, guilt, and time drain impacting their own professional and personal life.",
+              "risk_tolerance": "Medium - seeks proven solutions, values strong testimonials and professional endorsements.",
+              "tech_comfort": "High - expects intuitive, feature-rich app experience.",
+              "time_horizon": "Immediate - needs a solution to start promptly, often due to a crisis or rapid decline."
+            },
+            "market_share_potential": 0,
+            "name": "The Overwhelmed Professional",
+            "persona_name": "David CareLead",
+            "priority_score": 0.9,
+            "segment_gender": "Mixed",
+            "segment_id": "overwhelmed_professional"
+          },
+          {
+            "accessibility_score": 0,
+            "business_fit_score": 0,
+            "description": "These caregivers are certified, experienced professionals who value steady employment, fair compensation, and the ability to control their work schedule. They are looking for a platform that connects them with vetted clients and handles administrative tasks efficiently.",
+            "estimated_size": 2500,
+            "key_characteristics": {
+              "budget_range": "N/A (seeking to earn $25-$35/hour via the platform)",
+              "decision_authority": "Sole decision-maker for their own work, values choice and flexibility.",
+              "problem_intensity": "Medium - struggles with inconsistent client acquisition, administrative burdens, and low pay from traditional agencies.",
+              "risk_tolerance": "Low - values platform's reliability, safety features, and payment guarantees.",
+              "tech_comfort": "Medium - comfortable with apps for scheduling, logging, and communication.",
+              "time_horizon": "Immediate - looking for new client opportunities regularly."
+            },
+            "market_share_potential": 0,
+            "name": "The Experienced Professional Caregiver",
+            "persona_name": "Maria ProCare",
+            "priority_score": 0.9,
+            "segment_gender": "Female",
+            "segment_id": "experienced_caregiver"
+          },
+          {
+            "accessibility_score": 0,
+            "business_fit_score": 0,
+            "description": "These adult children live outside of Austin, often in a different state, and cannot regularly visit or oversee their parents' care directly. Their primary pain point is anxiety and guilt due to distance, making transparency and reliable communication essential.",
+            "estimated_size": 2000,
+            "key_characteristics": {
+              "budget_range": "$2500-$4500/month (including care, membership, and fees)",
+              "decision_authority": "Often a sole decision-maker or primary coordinator, with input from local family.",
+              "problem_intensity": "High - emotional distress, lack of control, and fear of unknown due to distance.",
+              "risk_tolerance": "Medium - relies on platform's vetting process, seeks strong communication features.",
+              "tech_comfort": "Medium - comfortable with video calls and app-based communication, but not necessarily early adopters of new tech.",
+              "time_horizon": "Medium - needs a solution within weeks to address ongoing anxiety or emerging needs."
+            },
+            "market_share_potential": 0,
+            "name": "The Long-Distance Caregiver",
+            "persona_name": "Jennifer ConnectLink",
+            "priority_score": 0.85,
+            "segment_gender": "Mixed",
+            "segment_id": "long_distance_caregiver"
+          },
+          {
+            "accessibility_score": 0,
+            "business_fit_score": 0,
+            "description": "This individual often takes on the primary responsibility of organizing care for a parent, managing input from siblings, and facilitating shared financial contributions. Their unique pain point is the logistical complexity and potential for family disagreements without a structured system.",
+            "estimated_size": 1500,
+            "key_characteristics": {
+              "budget_range": "$2000-$4000/month (including care, membership, and fees)",
+              "decision_authority": "Acts as the primary orchestrator, but decision often requires consensus from siblings/other family members.",
+              "problem_intensity": "High - stress from managing multiple stakeholders, potential for family conflict and miscommunication.",
+              "risk_tolerance": "Medium - values a system that reduces personal burden and family friction.",
+              "tech_comfort": "High - appreciates features that simplify coordination and provide shared visibility.",
+              "time_horizon": "Immediate - needs a system to streamline existing chaotic arrangements or prevent future ones."
+            },
+            "market_share_potential": 0,
+            "name": "The Family Coordinator",
+            "persona_name": "Rebecca FamilyHub",
+            "priority_score": 0.8,
+            "segment_gender": "Female",
+            "segment_id": "family_coordinator"
+          },
+          {
+            "accessibility_score": 0,
+            "business_fit_score": 0,
+            "description": "This segment is concerned about their aging parent's safety and well-being but faces significant financial limitations. They are looking for the most affordable yet trustworthy in-home care options, often prioritizing specific hours or essential tasks over premium features.",
+            "estimated_size": 3000,
+            "key_characteristics": {
+              "budget_range": "$1000-$2500/month (including care, membership, and fees)",
+              "decision_authority": "Often a joint decision with parent or spouse, prioritizing value for money.",
+              "problem_intensity": "High - financial strain adds to the stress of caregiving, leading to difficult trade-offs.",
+              "risk_tolerance": "Low - highly sensitive to financial risk, needs clear pricing and no hidden fees.",
+              "tech_comfort": "Medium - willing to use an app if it simplifies the process and saves money.",
+              "time_horizon": "Medium - seeks a solution within weeks, often as current arrangements become unsustainable."
+            },
+            "market_share_potential": 0,
+            "name": "The Budget-Conscious but Concerned",
+            "persona_name": "Chris WiseCare",
+            "priority_score": 0.75,
+            "segment_gender": "Mixed",
+            "segment_id": "budget_conscious_concerned"
+          },
+          {
+            "accessibility_score": 0,
+            "business_fit_score": 0,
+            "description": "This segment includes individuals who may be students, parents with young children, or those seeking supplemental income. They value the ability to pick up shifts that fit their variable schedules and appreciate the platform's ease of use for finding temporary or part-time work.",
+            "estimated_size": 2000,
+            "key_characteristics": {
+              "budget_range": "N/A (seeking to earn $20-$30/hour via the platform)",
+              "decision_authority": "Sole decision-maker for their own work schedule and commitments.",
+              "problem_intensity": "Medium - difficulty finding flexible, well-paying work that accommodates personal schedules.",
+              "risk_tolerance": "High - willing to try new platforms for flexibility and supplementary income.",
+              "tech_comfort": "High - accustomed to using apps for gig work and communication.",
+              "time_horizon": "Short-term - looks for immediate openings and adaptable schedules."
+            },
+            "market_share_potential": 0,
+            "name": "The Flexible Part-Timer",
+            "persona_name": "Chloe FlexFlow",
+            "priority_score": 0.7,
+            "segment_gender": "Female",
+            "segment_id": "flexible_part_timer"
+          }
+        ],
+        "market_analysis": {},
+        "total_addressable_market": 0
+      },
+      "subscription_tier": "pro",
+      "success": true,
+      "workflow_metadata": {
+        "analysis_date": 1795873953.9325695,
+        "business_idea": "A subscription app that matches adult children with vetted, background-checked in-home caregivers for their aging parents. Families book recurring shifts, caregivers log visit notes, medications and mood after each visit, and the whole family gets a shared timeline and alerts. Revenue is a monthly membership plus a 15% booking fee on caregiver hours.",
+        "model_version": "gemini-2.5-flash",
+        "processing_metadata": {
+          "analysis_date": 1795873875.8223283,
+          "identification_time": 25.415111541748047,
+          "model_version": "gemini-2.5-flash",
+          "project_name": "Kinfolk Care",
+          "region": "Austin, Texas, United States"
+        },
+        "project_name": "Kinfolk Care",
+        "region": "Austin, Texas, United States"
+      },
+      "workflow_type": "multi_segment_analysis"
+    },
+    "success": true
   }
 }

@@ -6,12 +6,12 @@ window.MIMES_DATA = {
     solution: "An add-on to the clinic's existing calendar that detects cancellations, offers the slot to the best-matched waitlisted patients by SMS, and confirms the first yes automatically.",
     howItWorks: "Clinics connect their calendar in five minutes. Patients opt in to the waitlist with preferred times. When a slot frees up, Fernway messages the top matches in order and books whoever replies first." },
   segments: [
-    { id: "s1", name: "Solo clinic owners", type: "Business", persona: "Rosa Lindqvist", desc: "Run 1–3 room practices and handle admin themselves", fit: 0.88, reach: 0.64, size: 48000 },
-    { id: "s2", name: "Clinic operations leads", type: "Business", persona: "Maya Okafor", desc: "Manage schedules for 4–10 practitioners", fit: 0.84, reach: 0.58, size: 21000 },
-    { id: "s3", name: "Active weekend patients", type: "Consumer", persona: "Dev Patel", desc: "Book around training, want early slots", fit: 0.71, reach: 0.77, size: 2400000 },
-    { id: "s4", name: "Desk workers with chronic pain", type: "Consumer", persona: "Aiko Mori", desc: "Squeeze appointments into lunch breaks", fit: 0.66, reach: 0.72, size: 5100000 },
-    { id: "s5", name: "Multi-site group managers", type: "Business", persona: "Sam Rivera", desc: "Oversee 3+ locations and a central front desk", fit: 0.62, reach: 0.38, size: 6200 },
-    { id: "s6", name: "Practice software resellers", type: "Supplier", persona: "Tom Becker", desc: "Bundle tools for clinics they already serve", fit: 0.54, reach: 0.45, size: 1800 },
+    { id: "s1", name: "Solo clinic owners", type: "Business", persona: "Rosa Lindqvist", desc: "Run 1–3 room practices and handle admin themselves", pain: { label: "Very high", value: 4 }, urgency: { label: "Immediate", value: 4 }, size: 48000 },
+    { id: "s2", name: "Clinic operations leads", type: "Business", persona: "Maya Okafor", desc: "Manage schedules for 4–10 practitioners", pain: { label: "High", value: 3 }, urgency: { label: "Within weeks", value: 3 }, size: 21000 },
+    { id: "s3", name: "Active weekend patients", type: "Consumer", persona: "Dev Patel", desc: "Book around training, want early slots", pain: { label: "Medium", value: 2 }, urgency: { label: "Immediate", value: 4 }, size: 2400000 },
+    { id: "s4", name: "Desk workers with chronic pain", type: "Consumer", persona: "Aiko Mori", desc: "Squeeze appointments into lunch breaks", pain: { label: "Medium-high", value: 3 }, urgency: { label: "Within weeks", value: 3 }, size: 5100000 },
+    { id: "s5", name: "Multi-site group managers", type: "Business", persona: "Sam Rivera", desc: "Oversee 3+ locations and a central front desk", pain: { label: "Moderate", value: 2 }, urgency: { label: "Within months", value: 2 }, size: 6200 },
+    { id: "s6", name: "Practice software resellers", type: "Supplier", persona: "Tom Becker", desc: "Bundle tools for clinics they already serve", pain: { label: "Low to medium", value: 2 }, urgency: { label: "Long term", value: 1 }, size: 1800 },
   ],
   personas: [
     { id: "maya", name: "Maya Okafor", age: 34, occupation: "Clinic operations lead", location: "Austin, TX", type: "Business", confidence: 0.86, tint: "peach",

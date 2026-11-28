@@ -1,10 +1,21 @@
 import React from "react";
 import { Badge } from "../display/Badge.jsx";
-import { ScoreBar } from "../display/ScoreBar.jsx";
 import { Icon } from "../actions/Icon.jsx";
 import { PersonaAvatar } from "./PersonaAvatar.jsx";
 function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n); }
-export function SegmentRow({ name, description, segmentType = "Consumer", personaName, estimatedSize, businessFit, accessibility, rank, onClick }) {
+function LevelMeter({ level, tone = "accent" }) {
+  if (!level) return <span style={{ font: "var(--type-meta)", color: "var(--text-tertiary)" }}>—</span>;
+  const col = tone === "accent" ? "var(--accent)" : "var(--ink-3)";
+  return (
+    <span title={level.detail} style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+      <span style={{ display: "inline-flex", gap: 2, flexShrink: 0 }}>
+        {[1, 2, 3, 4].map((i) => <span key={i} style={{ width: 6, height: 14, borderRadius: 2, background: level.value >= i ? col : "var(--paper-3)" }} />)}
+      </span>
+      <span style={{ font: "var(--type-caption)", color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{level.label}</span>
+    </span>
+  );
+}
+export function SegmentRow({ name, description, segmentType = "Consumer", personaName, estimatedSize, pain, urgency, rank, onClick }) {
   const [h, setH] = React.useState(false);
   return (
     <div onClick={onClick} onMouseEnter={() => setH(true)} onMouseLeave={() => setH(false)}
@@ -20,8 +31,8 @@ export function SegmentRow({ name, description, segmentType = "Consumer", person
           {description && <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{description}</span>}
         </div>
       </div>
-      <ScoreBar label="Fit" value={businessFit || 0} />
-      <ScoreBar label="Reach" value={accessibility || 0} tone="neutral" />
+      <LevelMeter level={pain} />
+      <LevelMeter level={urgency} tone="neutral" />
       <span style={{ font: "var(--type-meta)", color: "var(--text-secondary)", textAlign: "right" }}>{estimatedSize != null ? fmt(estimatedSize) : "—"}</span>
       <Icon name="chevron-right" size={16} color="var(--text-tertiary)" />
     </div>
