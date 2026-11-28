@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCompact, useSidebar } from "@/components/app/sidebar-state";
 import { Icon } from "@/components/ds/Icon";
 import { Logo } from "@/components/ds/Logo";
 import { PersonaAvatar, tintFor } from "@/components/ds/PersonaAvatar";
@@ -35,7 +36,7 @@ export function SidebarView({ projects, current, panelCount, actionCount, recent
       ]
     : [];
   return (
-    <aside className="sidebar">
+    <Drawer>
       <Link href="/" style={{ display: "flex", padding: "4px 10px", textDecoration: "none" }}><Logo /></Link>
       <ProjectSwitcher projects={projects} current={current} />
       {nav.length > 0 && (
@@ -66,7 +67,97 @@ export function SidebarView({ projects, current, panelCount, actionCount, recent
         </Link>
       </div>
       <style>{`.sidebar-link:hover { background: var(--surface-hover); text-decoration: none !important; color: var(--text-primary) !important; }`}</style>
-    </aside>
+    </Drawer>
+  );
+}
+
+/** Past this share of its width, a drag to the left closes the drawer when let go. */
+const CLOSE_AT = 0.3;
+
+/**
+ * The sidebar itself. On a phone it's a drawer (globals.css): off to the left
+ * until the bar's button opens it, and out of the tab order while it's away.
+ */
+function Drawer({ children }: { children: ReactNode }) {
+  const { open, setOpen } = useSidebar();
+  const compact = useCompact();
+  const pathname = usePathname();
+  const aside = useRef<HTMLElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; dx: number; on: boolean } | null>(null);
+  const shown = !compact || open;
+
+  // Any navigation, including tapping the page you're on, puts it away; so
+  // does widening past the breakpoint, or it would reopen on the way back.
+  useEffect(() => setOpen(false), [pathname, compact, setOpen]);
+  useEffect(() => {
+    if (!compact || !open) return;
+    const el = aside.current;
+    const esc = (e: KeyboardEvent) => {
+      // An open project menu takes this Escape for itself.
+      if (e.key === "Escape" && !el?.querySelector('[role="menu"]')) setOpen(false);
+    };
+    document.addEventListener("keydown", esc);
+    // The page underneath stays put, and out of reach of Tab, while the drawer is over it.
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    const main = document.querySelector<HTMLElement>(".shell-main");
+    main?.setAttribute("inert", "");
+    el?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener("keydown", esc);
+      root.style.overflow = overflow;
+      main?.removeAttribute("inert");
+      // Back to the button that opened it, unless focus has already gone somewhere real.
+      const at = document.activeElement;
+      if (!at || at === document.body || el?.contains(at)) document.querySelector<HTMLElement>('[aria-controls="sidebar"]')?.focus({ preventScroll: true });
+    };
+  }, [compact, open, setOpen]);
+
+  // Dragging: the drawer follows the finger leftwards, then closes or springs back.
+  const follow = (dx: number) => {
+    const a = aside.current!;
+    a.style.transition = scrim.current!.style.transition = "none";
+    a.style.transform = `translateX(${dx}px)`;
+    scrim.current!.style.opacity = String(1 + dx / a.offsetWidth);
+  };
+  const release = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d?.on) return;
+    for (const el of [aside.current, scrim.current]) el?.style.removeProperty("transition");
+    aside.current?.style.removeProperty("transform");
+    scrim.current?.style.removeProperty("opacity");
+    if (d.dx < -aside.current!.offsetWidth * CLOSE_AT) setOpen(false);
+  };
+
+  return (
+    <>
+      <aside id="sidebar" ref={aside} className="sidebar" data-open={open || undefined} inert={!shown}
+        aria-label="Navigation"
+        onClick={(e) => { if (compact && (e.target as HTMLElement).closest("a")) setOpen(false); }}
+        onPointerDown={(e) => { if (compact && open && e.pointerType !== "mouse") drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false }; }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d || d.id !== e.pointerId) return;
+          const dx = e.clientX - d.x;
+          if (!d.on) {
+            // A vertical move is a scroll of the nav, not a drag: let it be.
+            if (Math.abs(e.clientY - d.y) > Math.abs(dx)) { drag.current = null; return; }
+            if (dx > -8) return;
+            d.on = true;
+            aside.current!.setPointerCapture(e.pointerId);
+          }
+          d.dx = Math.min(0, dx);
+          follow(d.dx);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}>
+        {children}
+      </aside>
+      <div ref={scrim} className="sidebar-scrim" data-open={open || undefined} aria-hidden="true" onClick={() => setOpen(false)} />
+    </>
   );
 }
 

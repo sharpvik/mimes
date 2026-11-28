@@ -3,7 +3,7 @@
 import { useState, type CSSProperties, type MouseEventHandler } from "react";
 import { Icon } from "./Icon";
 
-export function IconButton({ icon, label, variant = "ghost", size = "md", active, onClick, disabled, type = "button", style }: {
+export function IconButton({ icon, label, variant = "ghost", size = "md", active, onClick, disabled, type = "button", style, expanded, controls }: {
   icon: string;
   label: string;
   variant?: "ghost" | "primary" | "secondary";
@@ -13,6 +13,9 @@ export function IconButton({ icon, label, variant = "ghost", size = "md", active
   disabled?: boolean;
   type?: "button" | "submit";
   style?: CSSProperties;
+  /** For a button that opens something: whether it's open, and its id. */
+  expanded?: boolean;
+  controls?: string;
 }) {
   const [h, setH] = useState(false);
   const d = size === "sm" ? 32 : size === "lg" ? 48 : 40;
@@ -21,6 +24,8 @@ export function IconButton({ icon, label, variant = "ghost", size = "md", active
     <button
       type={type}
       aria-label={label}
+      aria-expanded={expanded}
+      aria-controls={controls}
       title={label}
       onClick={onClick}
       disabled={disabled}
