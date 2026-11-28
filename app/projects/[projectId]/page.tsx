@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { findSegmentsAction, reanalyzeProjectAction } from "@/app/actions";
+import { deleteProjectAction, findSegmentsAction, reanalyzeProjectAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
+import { DeleteProjectButton } from "@/components/app/DeleteProjectButton";
 import { PageHeader, PageSkeleton } from "@/components/app/PageHeader";
 import { ProjectLogo } from "@/components/app/LogoPicker";
 import { ProjectForm } from "@/components/app/ProjectForm";
@@ -34,7 +35,8 @@ async function Project({ params }: Pick<PageProps<"/projects/[projectId]">, "par
     <div>
       <PageHeader eyebrow="Project"
         title={<span style={{ display: "flex", alignItems: "center", gap: 16 }}><ProjectLogo projectId={p.id} name={p.name} src={logoUrl(p)} />{p.name}</span>}
-        sub="Here's your idea and how we read it. Change anything on the left and run it again if we got it wrong." />
+        sub="Here's your idea and how we read it. Change anything on the left and run it again if we got it wrong."
+        actions={<DeleteProjectButton name={p.name} action={deleteProjectAction.bind(null, p.id)} />} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 24, alignItems: "start" }}>
         <ProjectForm action={reanalyzeProjectAction.bind(null, p.id)} submitLabel="Analyze again" initial={p} />
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
