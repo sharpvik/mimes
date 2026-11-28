@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The design system source; the app uses its ports in components/ds.
+    "design/**",
   ]),
 ]);
 

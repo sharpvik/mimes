@@ -3,8 +3,11 @@
 .next
 node_modules
 docs
+design
+scripts
 npm-debug.log*
 .env*
 .DS_Store
 Dockerfile
 .dockerignore
+migrations
