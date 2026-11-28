@@ -2,6 +2,7 @@ import "server-only";
 import * as data from "./data";
 import { analyzeSegments, EngineError } from "./engine";
 import { portraitsEnabled, runPortraits } from "./portraits";
+import { deleteFile } from "./storage";
 
 // The two slow engine calls (20s – 3min). Callers start them with after(), so
 // they finish after the response; the page polls the status columns meanwhile.
@@ -20,7 +21,8 @@ export async function runSegments(projectId: string) {
       max_full_personas: 3,
     });
     if (!result.segmentation_data?.all_segments?.length) throw new EngineError("No segments came back");
-    await data.saveSegments(projectId, result);
+    const oldPortraits = await data.saveSegments(projectId, result);
+    await Promise.all(oldPortraits.map(deleteFile));
   } catch (e) {
     console.error("segments run failed", projectId, e);
     await data.failSegmentsRun(projectId, message(e));

@@ -25,11 +25,26 @@ export function Panel({ projectId, members, people, initial }: {
   const toast = useToast();
   const [rounds, setRounds] = useState(initial);
   const [busy, setBusy] = useState(false);
+  // Answers being fetched by this tab. Anything else still missing was abandoned (a reload mid-round) and can be asked again.
+  const [asking, setAsking] = useState<Set<string>>(() => new Set());
+  const key = (roundId: string, personaId: string) => `${roundId}:${personaId}`;
+  const mark = (k: string, on: boolean) => setAsking((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
 
   const setAnswer = (roundId: string, personaId: string, a: { content?: string; error?: string }) =>
     setRounds((rs) => rs.map((r) => (r.id === roundId ? { ...r, answers: { ...r.answers, [personaId]: { content: a.content ?? null, error: a.error ?? null } } } : r)));
 
-  const answer = (roundId: string, personaId: string) => answerPanelAction(projectId, roundId, personaId).then((a) => setAnswer(roundId, personaId, a));
+  const answer = async (roundId: string, personaId: string) => {
+    const k = key(roundId, personaId);
+    mark(k, true);
+    setAnswer(roundId, personaId, {});
+    try {
+      setAnswer(roundId, personaId, await answerPanelAction(projectId, roundId, personaId));
+    } catch {
+      setAnswer(roundId, personaId, { error: "Something went wrong." });
+    } finally {
+      mark(k, false);
+    }
+  };
 
   const ask = async (q: string) => {
     setBusy(true);
@@ -39,7 +54,8 @@ export function Panel({ projectId, members, people, initial }: {
       toast({ tone: "danger", title: "Couldn't ask the panel", message: res.error });
       return;
     }
-    const ids = members.map((m) => m.id);
+    // The server's list, not ours: membership may have changed in another tab.
+    const ids = res.personaIds ?? [];
     setRounds((rs) => [...rs, { id: res.roundId!, question: q, persona_ids: ids, answers: {} }]);
     // Each answer shows up as soon as it arrives.
     await Promise.all(ids.map((id) => answer(res.roundId!, id)));
@@ -80,10 +96,10 @@ export function Panel({ projectId, members, people, initial }: {
                     </div>
                     {a?.content ? (
                       <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-primary)", textWrap: "pretty", whiteSpace: "pre-wrap", animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>{a.content}</p>
-                    ) : a?.error ? (
+                    ) : a?.error || !asking.has(key(r.id, id)) ? (
                       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>
-                        {who.name.split(" ")[0]} couldn&apos;t answer: {a.error}
-                        <Button size="sm" variant="ghost" icon="refresh-cw" onClick={() => { setAnswer(r.id, id, {}); answer(r.id, id); }}>Ask again</Button>
+                        {a?.error ? <>{who.name.split(" ")[0]} couldn&apos;t answer: {a.error}</> : <>{who.name.split(" ")[0]} hasn&apos;t answered yet.</>}
+                        <Button size="sm" variant="ghost" icon="refresh-cw" onClick={() => answer(r.id, id)}>Ask again</Button>
                       </div>
                     ) : (
                       <div style={{ padding: "6px 0" }}><TypingDots /></div>

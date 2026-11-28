@@ -1,5 +1,5 @@
 import "server-only";
-import { one, query } from "./db";
+import { one, query, transaction } from "./db";
 import type { Persona, PreviewPersona, ProjectAnalysis, Segment, SegmentAnalysis, SegmentType } from "./engine-types";
 
 // Persona generation runs after the response is sent. A pod restart kills it
@@ -84,8 +84,8 @@ function persona(row: PersonaRow | undefined): PersonaRow | undefined {
 // Projects
 
 export async function listProjects() {
-  return query<Pick<ProjectRow, "id" | "name" | "region" | "development_stage" | "logo_key">>(
-    "SELECT id, name, region, development_stage, logo_key FROM projects ORDER BY updated_at DESC",
+  return query<Pick<ProjectRow, "id" | "name" | "region" | "development_stage" | "logo_key" | "panel_persona_ids">>(
+    "SELECT id, name, region, development_stage, logo_key, panel_persona_ids FROM projects ORDER BY updated_at DESC",
   );
 }
 
@@ -157,52 +157,61 @@ export async function saveAnalysis(id: string, result: { analysis: ProjectAnalys
 
 // Segments and personas
 
-/** Marks a run as started; false when one is already running. */
+/** Marks a run as started; false when one is already running (or the project is gone). */
 export async function startSegmentsRun(id: string): Promise<boolean> {
-  const p = await getProject(id);
-  if (!p || p.segments_status === "running") return false;
-  await query(
+  if (!isUuid(id)) return false;
+  const row = await one<{ id: string }>(
     `UPDATE projects SET segments_status = 'running', segments_error = NULL,
-       segments_started_at = now(), updated_at = now() WHERE id = $1`,
+       segments_started_at = now(), updated_at = now()
+     WHERE id = $1 AND (segments_status <> 'running' OR segments_started_at < now() - interval '6 minutes')
+     RETURNING id`,
     [id],
   );
-  return true;
+  return !!row;
 }
 
 export async function failSegmentsRun(id: string, error: string) {
   await query("UPDATE projects SET segments_status = 'failed', segments_error = $2 WHERE id = $1", [id, error]);
 }
 
-/** Replaces the project's segments and personas (and with them, their interviews). */
-export async function saveSegments(id: string, result: SegmentAnalysis) {
-  const segments = [...result.segmentation_data.all_segments].sort(
-    (a, b) => (b.priority_score ?? 0) - (a.priority_score ?? 0),
-  );
-  await query("DELETE FROM personas WHERE project_id = $1", [id]);
-  for (const [i, seg] of segments.entries()) {
-    const preview =
-      result.preview_personas.find((p) => p.segment_id === seg.segment_id) ??
-      result.preview_personas.find((p) => p.preview_name === seg.persona_name) ??
-      null;
-    const full =
-      result.full_personas.find((p) => p.name === seg.persona_name) ??
-      result.full_personas.find((p) => p.metadata?.segment_name === seg.name) ??
-      null;
-    await query(
-      `INSERT INTO personas (project_id, rank, segment_id, segment_name, persona_name, segment_type,
-         segment, preview, full_profile, full_status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [
-        id, i + 1, seg.segment_id, seg.name, seg.persona_name, seg.segment_type ?? "Consumer",
-        seg, preview, full, full ? "ready" : "none",
-      ],
+/**
+ * Replaces the project's segments and personas (and with them, their interviews)
+ * in one transaction, so a bad row leaves the old set intact. Returns the old
+ * personas' portrait keys for the caller to delete from the bucket.
+ */
+export async function saveSegments(id: string, result: SegmentAnalysis): Promise<string[]> {
+  // One persona per segment id: a duplicate or missing id would break the unique key mid-replace.
+  const byId = new Map(result.segmentation_data.all_segments.filter((s) => s.segment_id != null).map((s) => [String(s.segment_id), s]));
+  const segments = [...byId.values()].sort((a, b) => (b.priority_score ?? 0) - (a.priority_score ?? 0));
+  if (!segments.length) throw new Error("No usable segments came back");
+  return transaction(async (q) => {
+    const old = await q<{ portrait_key: string | null }>("DELETE FROM personas WHERE project_id = $1 RETURNING portrait_key", [id]);
+    for (const [i, seg] of segments.entries()) {
+      const preview =
+        result.preview_personas.find((p) => p.segment_id === seg.segment_id) ??
+        result.preview_personas.find((p) => p.preview_name === seg.persona_name) ??
+        null;
+      const full =
+        result.full_personas.find((p) => p.name === seg.persona_name) ??
+        result.full_personas.find((p) => p.metadata?.segment_name === seg.name) ??
+        null;
+      await q(
+        `INSERT INTO personas (project_id, rank, segment_id, segment_name, persona_name, segment_type,
+           segment, preview, full_profile, full_status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          id, i + 1, seg.segment_id, seg.name, seg.persona_name, seg.segment_type ?? "Consumer",
+          seg, preview, full, full ? "ready" : "none",
+        ],
+      );
+    }
+    await q(
+      `UPDATE projects SET segments = $2, segments_status = 'ready', segments_error = NULL,
+         panel_persona_ids = '{}', updated_at = now() WHERE id = $1`,
+      [id, JSON.stringify(segments)],
     );
-  }
-  await query(
-    `UPDATE projects SET segments = $2, segments_status = 'ready', segments_error = NULL,
-       panel_persona_ids = '{}', updated_at = now() WHERE id = $1`,
-    [id, JSON.stringify(segments)],
-  );
+    return old.flatMap((r) => (r.portrait_key ? [r.portrait_key] : []));
+  });
 }
 
 export async function listPersonas(projectId: string) {
@@ -301,14 +310,17 @@ export async function saveInterviewSummary(personaId: string, summary: string, t
 /** Personas with an interview, most recently active first. */
 export async function recentInterviews(projectId: string, limit = 20) {
   if (!isUuid(projectId)) return [];
+  // Each persona's latest message straight off the (persona_id, id) index, not the whole transcript.
   return query<{ persona_id: string; last_at: Date; last_content: string; last_role: MessageRow["role"]; count: number }>(
-    `SELECT DISTINCT ON (m.persona_id) m.persona_id, m.created_at AS last_at, m.content AS last_content,
-            m.role AS last_role, count(*) OVER (PARTITION BY m.persona_id)::int AS count
-     FROM interview_messages m JOIN personas p ON p.id = m.persona_id
+    `SELECT p.id AS persona_id, m.created_at AS last_at, m.content AS last_content, m.role AS last_role,
+            (SELECT count(*)::int FROM interview_messages c WHERE c.persona_id = p.id) AS count
+     FROM personas p
+     JOIN LATERAL (SELECT created_at, content, role FROM interview_messages
+                   WHERE persona_id = p.id ORDER BY id DESC LIMIT 1) m ON true
      WHERE p.project_id = $1
-     ORDER BY m.persona_id, m.id DESC`,
-    [projectId],
-  ).then((rows) => rows.sort((a, b) => b.last_at.getTime() - a.last_at.getTime()).slice(0, limit));
+     ORDER BY m.created_at DESC LIMIT $2`,
+    [projectId, limit],
+  );
 }
 
 // Panel
@@ -352,8 +364,8 @@ export async function createPanelRound(projectId: string, question: string, pers
 
 export async function getPanelRound(projectId: string, roundId: string) {
   if (!/^\d+$/.test(roundId)) return undefined;
-  return one<{ id: string; question: string; persona_ids: string[] }>(
-    "SELECT id::text, question, persona_ids FROM panel_rounds WHERE id = $1 AND project_id = $2",
+  return one<{ id: string; question: string; persona_ids: string[]; points_status: string }>(
+    "SELECT id::text, question, persona_ids, points_status FROM panel_rounds WHERE id = $1 AND project_id = $2",
     [roundId, projectId],
   );
 }
@@ -382,10 +394,11 @@ export async function finishPanelRoundPoints(roundId: string, status: "ready" | 
   await query("UPDATE panel_rounds SET points_status = $2 WHERE id = $1", [roundId, status]);
 }
 
-export async function panelRoundAnswers(roundId: string) {
+/** A round's answers, or just one persona's. */
+export async function panelRoundAnswers(roundId: string, personaId?: string) {
   return query<{ persona_id: string; content: string }>(
-    "SELECT persona_id, content FROM panel_answers WHERE round_id = $1 AND content IS NOT NULL",
-    [roundId],
+    "SELECT persona_id, content FROM panel_answers WHERE round_id = $1 AND content IS NOT NULL AND ($2::uuid IS NULL OR persona_id = $2)",
+    [roundId, personaId ?? null],
   );
 }
 
@@ -427,7 +440,8 @@ export interface ActionPointRow {
   impact: 1 | 2 | 3;
   status: ActionPointStatus;
   updated_at: Date;
-  evidence: { persona_id: string; quote: string; message_id: string | null; panel_round_id: string | null; created_at: string }[];
+  /** persona_id is null once the persona is gone (segments regenerated); persona_name stays. */
+  evidence: { persona_id: string | null; persona_name: string; quote: string; message_id: string | null; panel_round_id: string | null; created_at: string }[];
 }
 
 /** Every point with its quotes, most impactful and best supported first. */
@@ -435,7 +449,7 @@ export async function listActionPoints(projectId: string) {
   if (!isUuid(projectId)) return [];
   return query<ActionPointRow>(
     `SELECT a.id::text, a.title, a.detail, a.category, a.impact, a.status, a.updated_at,
-            coalesce(json_agg(json_build_object('persona_id', e.persona_id, 'quote', e.quote,
+            coalesce(json_agg(json_build_object('persona_id', e.persona_id, 'persona_name', e.persona_name, 'quote', e.quote,
               'message_id', e.message_id::text, 'panel_round_id', e.panel_round_id::text, 'created_at', e.created_at)
               ORDER BY e.id) FILTER (WHERE e.id IS NOT NULL), '[]') AS evidence
      FROM action_points a LEFT JOIN action_point_evidence e ON e.action_point_id = a.id
@@ -461,6 +475,7 @@ export async function countOpenActionPoints(projectId: string) {
 
 export interface Evidence {
   personaId: string;
+  personaName: string;
   quote: string;
   messageId?: string;
   panelRoundId?: string;
@@ -487,8 +502,8 @@ export async function reinforceActionPoint(projectId: string, id: string, impact
 
 async function addEvidence(pointId: string, e: Evidence) {
   await query(
-    "INSERT INTO action_point_evidence (action_point_id, persona_id, quote, message_id, panel_round_id) VALUES ($1, $2, $3, $4, $5)",
-    [pointId, e.personaId, e.quote, e.messageId ?? null, e.panelRoundId ?? null],
+    "INSERT INTO action_point_evidence (action_point_id, persona_id, persona_name, quote, message_id, panel_round_id) VALUES ($1, $2, $3, $4, $5, $6)",
+    [pointId, e.personaId, e.personaName, e.quote, e.messageId ?? null, e.panelRoundId ?? null],
   );
 }
 

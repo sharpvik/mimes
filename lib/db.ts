@@ -18,6 +18,22 @@ export async function query<T extends QueryResultRow>(text: string, params: unkn
   return res.rows;
 }
 
+/** Runs `fn` on one connection inside BEGIN/COMMIT; any throw rolls the lot back. */
+export async function transaction<T>(fn: (q: typeof query) => Promise<T>): Promise<T> {
+  const client = await pool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(async (text, params = []) => (await client.query(text, params)).rows);
+    await client.query("COMMIT");
+    return result;
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 export async function one<T extends QueryResultRow>(text: string, params: unknown[] = []): Promise<T | undefined> {
   return (await query<T>(text, params))[0];
 }

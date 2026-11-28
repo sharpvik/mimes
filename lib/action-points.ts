@@ -56,12 +56,17 @@ Read the new part of the conversation against the open points. Most exchanges ad
 - category: pain (a problem to solve), pricing, feature, audience (who to sell to), messaging (how to describe it), or risk (a reason they wouldn't buy or would leave).
 - impact: 3 only when the customer says it decides whether they'd buy, pay or stay; 2 when it clearly matters to them; 1 when it's worth noting. Most points are 1 or 2.
 - quote: the customer's own words that back it, short, copied exactly from the transcript.
-- speaker: the customer who said it, exactly as named in the transcript.
+- speaker: the name of the customer who said it, as in the transcript, without their occupation.
 - existing_id: the id of the open point this backs, or null for a new point.
 
 Never invent a quote, and never use the founder's words as evidence.`;
 
-async function extract(projectId: string, transcript: string, speakers: Map<string, string>, where: { messageId?: string; panelRoundId?: string }) {
+type Speaker = { id: string; name: string };
+
+/** "Maya Okafor (Clinic operations lead)" and "maya okafor" both find Maya. */
+const speakerKey = (s: string) => s.replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase();
+
+async function extract(projectId: string, transcript: string, speakers: Map<string, Speaker>, where: { messageId?: string; panelRoundId?: string }) {
   const [project, open] = await Promise.all([data.getProject(projectId), data.openActionPoints(projectId)]);
   if (!project) return;
   const res = await new OpenAI().responses.create({
@@ -80,9 +85,9 @@ async function extract(projectId: string, transcript: string, speakers: Map<stri
   await data.logUsage(projectId, "action_points", CHAT_MODEL, usageOf(res));
   const { points } = JSON.parse(res.output_text) as { points: Extracted[] };
   for (const p of points.slice(0, MAX_POINTS)) {
-    const personaId = speakers.get(p.speaker.trim().toLowerCase()) ?? (speakers.size === 1 ? [...speakers.values()][0] : undefined);
-    if (!personaId || !p.quote.trim()) continue;
-    const evidence = { personaId, quote: p.quote.trim(), ...where };
+    const who = speakers.get(speakerKey(p.speaker)) ?? (speakers.size === 1 ? [...speakers.values()][0] : undefined);
+    if (!who || !p.quote.trim()) continue;
+    const evidence = { personaId: who.id, personaName: who.name, quote: p.quote.trim(), ...where };
     const id = p.existing_id?.replace(/^#/, "");
     if (id && /^\d+$/.test(id) && (await data.reinforceActionPoint(projectId, id, p.impact, evidence))) continue;
     await data.addActionPoint(projectId, { title: p.title.trim(), detail: p.detail.trim(), category: p.category, impact: p.impact }, evidence);
@@ -100,30 +105,33 @@ export async function pointsFromInterview(projectId: string, personaId: string, 
     const persona = await data.getPersona(projectId, personaId);
     if (!persona) return;
     const s = speaker(persona);
-    await extract(projectId, `Founder: ${question}\n${s.label}: ${answer}`, new Map([[s.name.toLowerCase(), persona.id]]), { messageId });
+    await extract(projectId, `Founder: ${question}\n${s.label}: ${answer}`, new Map([[speakerKey(s.name), { id: persona.id, name: s.name }]]), { messageId });
   } catch (e) {
     console.error("action points from interview failed", personaId, e);
   }
 }
 
-/** Reads a whole panel round once its last answer is in. */
-export async function pointsFromPanel(projectId: string, roundId: string, question: string) {
+/**
+ * Reads a whole panel round once its last answer is in, or with `personaId`,
+ * one answer retried after the round was already read.
+ */
+export async function pointsFromPanel(projectId: string, roundId: string, question: string, personaId?: string) {
   try {
-    const [answers, personas] = await Promise.all([data.panelRoundAnswers(roundId), data.listPersonas(projectId)]);
+    const [answers, personas] = await Promise.all([data.panelRoundAnswers(roundId, personaId), data.listPersonas(projectId)]);
     const byId = new Map(personas.map((x) => [x.id, x]));
-    const speakers = new Map<string, string>();
+    const speakers = new Map<string, Speaker>();
     const lines = [`Founder (to the whole panel): ${question}`];
     for (const a of answers) {
       const x = byId.get(a.persona_id);
       if (!x) continue;
       const s = speaker(x);
-      speakers.set(s.name.toLowerCase(), x.id);
+      speakers.set(speakerKey(s.name), { id: x.id, name: s.name });
       lines.push(`${s.label}: ${a.content}`);
     }
     if (speakers.size) await extract(projectId, lines.join("\n"), speakers, { panelRoundId: roundId });
-    await data.finishPanelRoundPoints(roundId, "ready");
+    if (!personaId) await data.finishPanelRoundPoints(roundId, "ready");
   } catch (e) {
     console.error("action points from panel failed", roundId, e);
-    await data.finishPanelRoundPoints(roundId, "failed");
+    if (!personaId) await data.finishPanelRoundPoints(roundId, "failed");
   }
 }
