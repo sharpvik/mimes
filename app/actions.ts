@@ -93,7 +93,9 @@ export async function removeLogoAction(projectId: string) {
 export async function deleteProjectAction(projectId: string) {
   const files = await data.deleteProject(projectId);
   if (files.length) after(() => Promise.all(files.map(deleteFile)));
-  redirect("/");
+  // On to the most recently touched project left, or to making a new one.
+  const [next] = await data.listProjects();
+  redirect(next ? `/projects/${next.id}` : "/projects/new");
 }
 
 export async function findSegmentsAction(projectId: string) {
