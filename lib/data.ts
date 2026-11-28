@@ -108,6 +108,23 @@ export async function updateProjectInput(id: string, input: ProjectInput) {
   );
 }
 
+/**
+ * Deletes a project with everything under it (personas, interviews, panel
+ * rounds cascade). Returns the bucket keys it referenced so the caller can
+ * remove the files; the CTE's snapshot still sees the personas being deleted.
+ */
+export async function deleteProject(id: string): Promise<string[]> {
+  if (!isUuid(id)) return [];
+  const rows = await query<{ key: string }>(
+    `WITH gone AS (DELETE FROM projects WHERE id = $1 RETURNING id, logo_key)
+     SELECT logo_key AS key FROM gone WHERE logo_key IS NOT NULL
+     UNION ALL
+     SELECT p.portrait_key FROM personas p JOIN gone g ON g.id = p.project_id WHERE p.portrait_key IS NOT NULL`,
+    [id],
+  );
+  return rows.map((r) => r.key);
+}
+
 /** Sets or clears the logo; returns the key it replaced, if any. */
 export async function setProjectLogo(id: string, key: string | null): Promise<string | undefined> {
   if (!isUuid(id)) return undefined;

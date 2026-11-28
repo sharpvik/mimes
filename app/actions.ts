@@ -10,6 +10,7 @@ import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
 import { chatPersona, chatProject, otherPersonas } from "@/lib/persona";
 import { portraitsEnabled, runPortraits } from "@/lib/portraits";
 import { runFullProfile, runSegments } from "@/lib/runs";
+import { deleteFile } from "@/lib/storage";
 
 export type FormState = {
   error?: string;
@@ -87,6 +88,14 @@ export async function uploadLogoAction(projectId: string, form: FormData): Promi
 export async function removeLogoAction(projectId: string) {
   await removeLogo(projectId);
   refresh();
+}
+
+export async function deleteProjectAction(projectId: string) {
+  const files = await data.deleteProject(projectId);
+  if (files.length) after(() => Promise.all(files.map(deleteFile)));
+  // On to the most recently touched project left, or to making a new one.
+  const [next] = await data.listProjects();
+  redirect(next ? `/projects/${next.id}` : "/projects/new");
 }
 
 export async function findSegmentsAction(projectId: string) {
