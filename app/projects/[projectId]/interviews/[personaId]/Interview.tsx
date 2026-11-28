@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { sendInterviewMessageAction, startInterviewAction, type ChatResult } from "@/app/actions";
 import { useToast } from "@/components/app/toast";
+import { uploadImage } from "@/components/app/upload-image";
 import { Button } from "@/components/ds/Button";
-import { ChatMessage, Composer, TypingIndicator } from "@/components/ds/chat";
+import { ChatMessage, Composer, TypingIndicator, type ChatImage } from "@/components/ds/chat";
 import { Icon } from "@/components/ds/Icon";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import type { PersonaView } from "@/lib/persona";
@@ -14,6 +15,7 @@ interface Msg {
   id: string;
   role: "user" | "persona";
   content: string;
+  images: ChatImage[];
   pending?: boolean;
 }
 
@@ -60,11 +62,11 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [msgs, typing]);
 
-  const send = async (text: string) => {
+  const send = async (text: string, images: ChatImage[]) => {
     const pendingId = "pending-" + Date.now();
-    setMsgs((m) => [...m, { id: pendingId, role: "user", content: text, pending: true }]);
+    setMsgs((m) => [...m, { id: pendingId, role: "user", content: text, images, pending: true }]);
     setTyping(true);
-    const res = await sendInterviewMessageAction(projectId, p.id, text);
+    const res = await sendInterviewMessageAction(projectId, p.id, text, images.map((i) => i.id));
     if (apply(res, pendingId)) return true;
     setMsgs((m) => m.filter((x) => x.id !== pendingId));
     return false;
@@ -85,7 +87,7 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
       </div>
       <div ref={scroller} style={{ flex: 1, overflowY: "auto", padding: "24px 4px", display: "flex", flexDirection: "column", gap: 14 }}>
         {msgs.map((m, i) => (
-          <ChatMessage key={m.id} role={m.role} name={p.name} src={p.portraitUrl} showAvatar={m.role === "persona" && (i === 0 || msgs[i - 1].role !== "persona")}>
+          <ChatMessage key={m.id} role={m.role} name={p.name} src={p.portraitUrl} showAvatar={m.role === "persona" && (i === 0 || msgs[i - 1].role !== "persona")} images={m.images}>
             {m.content}
           </ChatMessage>
         ))}
@@ -97,7 +99,7 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
           </div>
         )}
       </div>
-      <Composer placeholder={`Ask ${p.firstName} anything…`} disabled={typing} onSend={send}
+      <Composer placeholder={`Ask ${p.firstName} anything, or show them a design…`} disabled={typing} onSend={send} upload={(f) => uploadImage(projectId, f)}
         suggestions={msgs.filter((m) => m.role === "user").length === 0 ? suggestions : []} />
     </div>
   );

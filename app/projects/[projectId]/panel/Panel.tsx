@@ -5,9 +5,10 @@ import { useState } from "react";
 import { answerPanelAction, askPanelAction } from "@/app/actions";
 import { PageHeader } from "@/components/app/PageHeader";
 import { useToast } from "@/components/app/toast";
+import { uploadImage } from "@/components/app/upload-image";
 import { Button } from "@/components/ds/Button";
 import { Card } from "@/components/ds/Card";
-import { Composer, TypingDots } from "@/components/ds/chat";
+import { ChatImages, Composer, TypingDots, type ChatImage } from "@/components/ds/chat";
 import { Chip } from "@/components/ds/Chip";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import type { PanelRound } from "@/lib/data";
@@ -46,17 +47,17 @@ export function Panel({ projectId, members, people, initial }: {
     }
   };
 
-  const ask = async (q: string) => {
+  const ask = async (q: string, images: ChatImage[]) => {
     setBusy(true);
-    const res = await askPanelAction(projectId, q);
+    const res = await askPanelAction(projectId, q, images.map((i) => i.id));
     if (!res.roundId) {
       setBusy(false);
       toast({ tone: "danger", title: "Couldn't ask the panel", message: res.error });
-      return;
+      return false;
     }
     // The server's list, not ours: membership may have changed in another tab.
     const ids = res.personaIds ?? [];
-    setRounds((rs) => [...rs, { id: res.roundId!, question: q, persona_ids: ids, answers: {} }]);
+    setRounds((rs) => [...rs, { id: res.roundId!, question: q, images: res.images ?? images, persona_ids: ids, answers: {} }]);
     // Each answer shows up as soon as it arrives.
     await Promise.all(ids.map((id) => answer(res.roundId!, id)));
     setBusy(false);
@@ -79,7 +80,8 @@ export function Panel({ projectId, members, people, initial }: {
         )}
         {rounds.map((r) => (
           <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ alignSelf: "flex-end", background: "var(--accent)", color: "var(--text-on-accent)", padding: "11px 16px", borderRadius: 20, borderBottomRightRadius: 6, font: "var(--type-body)", maxWidth: 560, whiteSpace: "pre-wrap" }}>{r.question}</div>
+            {r.images.length > 0 && <div style={{ alignSelf: "flex-end", maxWidth: 560 }}><ChatImages images={r.images} align="end" /></div>}
+            {r.question && <div style={{ alignSelf: "flex-end", background: "var(--accent)", color: "var(--text-on-accent)", padding: "11px 16px", borderRadius: 20, borderBottomRightRadius: 6, font: "var(--type-body)", maxWidth: 560, whiteSpace: "pre-wrap" }}>{r.question}</div>}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
               {r.persona_ids.map((id) => {
                 const who = people[id];
@@ -113,7 +115,7 @@ export function Panel({ projectId, members, people, initial }: {
       </div>
       <div style={{ position: "sticky", bottom: 0, paddingBottom: 8, paddingTop: 8, background: "var(--bg-app)" }}>
         {members.length > 0 ? (
-          <Composer placeholder="Ask the panel…" disabled={busy} onSend={ask}
+          <Composer placeholder="Ask the panel, or show them a design…" disabled={busy} onSend={ask} upload={(f) => uploadImage(projectId, f)}
             suggestions={rounds.length ? [] : ["What would you pay for this?", "What's your biggest headache with this today?", "How do you find new tools?"]} />
         ) : (
           <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-tertiary)", textAlign: "center" }}>Your panel is empty. Pick personas to ask something new.</p>

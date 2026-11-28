@@ -1,6 +1,7 @@
 import "server-only";
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
+import { imageParts, imagesPhrase } from "./attachments";
 import * as data from "./data";
 import { CHAT_MODEL, usageOf } from "./interviews";
 import { personaView } from "./persona";
@@ -47,6 +48,8 @@ type Extracted = { existing_id: string | null; title: string; detail: string; ca
 
 const INSTRUCTIONS = `You help a startup founder turn customer conversations into action. An action point is one concrete thing the founder should do, concluded from what customers said: "Add Google Calendar integration", "Price it at a flat $20/month instead of per seat", "Lead with time saved, not revenue recovered". It changes what they build, how they price it, who they sell to, or how they describe it.
 
+The founder may have shown images (a design, a mockup, packaging, a page). When customers react to one, name the change in terms of what was shown: "Make the price on the pack front readable at arm's length", "Drop the dark theme from the landing page".
+
 Read the new part of the conversation against the open points. Most exchanges add nothing new: return an empty list, or back an existing point. Small talk, a customer restating the pitch, generic praise and vague wishes ("make it easy") are never points.
 
 - Record at most 3 points, the most consequential ones. When something matches an open point, back that point (existing_id) instead of writing a near-duplicate.
@@ -66,17 +69,26 @@ type Speaker = { id: string; name: string };
 /** "Maya Okafor (Clinic operations lead)" and "maya okafor" both find Maya. */
 const speakerKey = (s: string) => s.replace(/\s*\(.*\)\s*$/, "").trim().toLowerCase();
 
-async function extract(projectId: string, transcript: string, speakers: Map<string, Speaker>, where: { messageId?: string; panelRoundId?: string }) {
-  const [project, open] = await Promise.all([data.getProject(projectId), data.openActionPoints(projectId)]);
+async function extract(
+  projectId: string,
+  transcript: string,
+  images: data.AttachmentRow[],
+  speakers: Map<string, Speaker>,
+  where: { messageId?: string; panelRoundId?: string },
+) {
+  const [project, open, shown] = await Promise.all([data.getProject(projectId), data.openActionPoints(projectId), imageParts(images)]);
   if (!project) return;
+  const text = [
+    `Product: ${project.name}. ${project.analysis?.shortDescription || project.business_idea}`,
+    `Open action points:\n${open.length ? open.map((p) => `#${p.id} [impact ${p.impact}] ${p.title}`).join("\n") : "(none yet)"}`,
+    `New conversation:\n${transcript}`,
+  ].join("\n\n");
   const res = await new OpenAI().responses.create({
     model: CHAT_MODEL,
     instructions: INSTRUCTIONS,
-    input: [
-      `Product: ${project.name}. ${project.analysis?.shortDescription || project.business_idea}`,
-      `Open action points:\n${open.length ? open.map((p) => `#${p.id} [impact ${p.impact}] ${p.title}`).join("\n") : "(none yet)"}`,
-      `New conversation:\n${transcript}`,
-    ].join("\n\n"),
+    input: shown.length
+      ? [{ role: "user", content: [{ type: "input_text", text: `${text}\n\nThe images the founder showed:` }, ...shown] }]
+      : text,
     text: { format: { type: "json_schema", name: "action_points", schema: SCHEMA, strict: true } },
     reasoning: { effort: EXTRACT_REASONING },
     max_output_tokens: 2000,
@@ -99,13 +111,18 @@ const speaker = (x: data.PersonaRow) => {
   return { name: v.name, label: `${v.name}${v.occupation ? ` (${v.occupation})` : ""}` };
 };
 
+/** What the founder said, with a note when they showed images (sent alongside). */
+const founderLine = (prefix: string, text: string, images: number) =>
+  `${prefix}: ${[text, images ? `[showed ${imagesPhrase(images)}]` : ""].filter(Boolean).join(" ")}`;
+
 /** Reads one interview exchange. */
-export async function pointsFromInterview(projectId: string, personaId: string, question: string, answer: string, messageId: string) {
+export async function pointsFromInterview(projectId: string, personaId: string, question: string, images: data.AttachmentRow[], answer: string, messageId: string) {
   try {
     const persona = await data.getPersona(projectId, personaId);
     if (!persona) return;
     const s = speaker(persona);
-    await extract(projectId, `Founder: ${question}\n${s.label}: ${answer}`, new Map([[speakerKey(s.name), { id: persona.id, name: s.name }]]), { messageId });
+    const transcript = `${founderLine("Founder", question, images.length)}\n${s.label}: ${answer}`;
+    await extract(projectId, transcript, images, new Map([[speakerKey(s.name), { id: persona.id, name: s.name }]]), { messageId });
   } catch (e) {
     console.error("action points from interview failed", personaId, e);
   }
@@ -115,12 +132,13 @@ export async function pointsFromInterview(projectId: string, personaId: string, 
  * Reads a whole panel round once its last answer is in, or with `personaId`,
  * one answer retried after the round was already read.
  */
-export async function pointsFromPanel(projectId: string, roundId: string, question: string, personaId?: string) {
+export async function pointsFromPanel(projectId: string, round: { id: string; question: string; attachments: data.AttachmentRow[] }, personaId?: string) {
+  const roundId = round.id;
   try {
     const [answers, personas] = await Promise.all([data.panelRoundAnswers(roundId, personaId), data.listPersonas(projectId)]);
     const byId = new Map(personas.map((x) => [x.id, x]));
     const speakers = new Map<string, Speaker>();
-    const lines = [`Founder (to the whole panel): ${question}`];
+    const lines = [founderLine("Founder (to the whole panel)", round.question, round.attachments.length)];
     for (const a of answers) {
       const x = byId.get(a.persona_id);
       if (!x) continue;
@@ -128,7 +146,7 @@ export async function pointsFromPanel(projectId: string, roundId: string, questi
       speakers.set(speakerKey(s.name), { id: x.id, name: s.name });
       lines.push(`${s.label}: ${a.content}`);
     }
-    if (speakers.size) await extract(projectId, lines.join("\n"), speakers, { panelRoundId: roundId });
+    if (speakers.size) await extract(projectId, lines.join("\n"), round.attachments, speakers, { panelRoundId: roundId });
     if (!personaId) await data.finishPanelRoundPoints(roundId, "ready");
   } catch (e) {
     console.error("action points from panel failed", roundId, e);

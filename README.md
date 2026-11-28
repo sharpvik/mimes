@@ -2,7 +2,8 @@
 
 Customer-development interviews with synthetic personas. Describe an idea, get
 it summarized, find the customer segments worth talking to, then interview a
-persona from each segment one-on-one or as a panel. As the conversations go,
+persona from each segment one-on-one or as a panel. Questions can carry images
+(a design, a mockup, packaging, a pricing page) for personas to react to. As the conversations go,
 the things worth acting on ("Add Google Calendar sync", "Price it at a flat
 $20/month") are collected as action points, each backed by the quotes behind it.
 
@@ -53,7 +54,7 @@ deploying, and skips the deploy if they fail.
 | Variable | From | Used for |
 |---|---|---|
 | `DB_URL` | Gagarin `db` resource | everything the engine returns, transcripts, action points, model token usage |
-| `FILES_*` | Gagarin `files` bucket | persona portraits and project logos |
+| `FILES_*` | Gagarin `files` bucket | persona portraits, project logos and images attached to questions |
 | `OPENAI_API_KEY` | Gagarin `openai` external | interviews, panels, action points and persona portraits |
 | `PLATFORM_BASE_URL` | Gagarin `platform` external | the AI engine (analysis, segments, personas) |
 
@@ -68,6 +69,10 @@ deploying, and skips the deploy if they fail.
 - Every model call logs its tokens (input, cached, output, reasoning) to the `ai_usage` table.
 - `lib/data.ts`, `lib/db.ts`: Postgres access. The schema lives in `migrations/`.
 - `lib/storage.ts`, `lib/portraits.ts`, `lib/logos.ts`: the bucket, OpenAI portraits, project logos.
+- `lib/attachments.ts`: images attached to interview messages and panel questions. The browser
+  scales each to 2048px and uploads it when picked (`components/app/upload-image.ts`); the message
+  claims it on send. Personas get them as data URLs; the 8 most recent stay in view, older ones
+  become a line saying they were shown. Served by `app/api/attachments/[id]`.
 - `lib/runs.ts`: the slow persona-generation calls, run after the response with `after()`; pages poll while they run.
 - `app/actions.ts`: server actions behind every form and button.
 - `docs/api-examples/`: recorded engine requests and responses.

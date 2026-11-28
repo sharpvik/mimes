@@ -42,7 +42,7 @@ async function Interviews({ params }: Pick<PageProps<"/projects/[projectId]/inte
             <Section title="Recent">
               {talked.map((t) => (
                 <Row key={t.persona_id} href={`${base}/interviews/${t.persona_id}`} name={t.v.name} src={t.v.portraitUrl}
-                  line={(t.last_role === "user" ? "You: " : "") + t.last_content} meta={`${t.count} message${t.count === 1 ? "" : "s"}`} />
+                  line={(t.last_role === "user" ? "You: " : "") + (t.last_content || (t.last_images ? (t.last_images === 1 ? "Sent an image" : `Sent ${t.last_images} images`) : ""))} meta={`${t.count} message${t.count === 1 ? "" : "s"}`} />
               ))}
             </Section>
           )}

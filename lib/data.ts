@@ -113,8 +113,8 @@ export async function updateProjectInput(id: string, input: ProjectInput) {
 
 /**
  * Deletes a project with everything under it (personas, interviews, panel
- * rounds cascade). Returns the bucket keys it referenced so the caller can
- * remove the files; the CTE's snapshot still sees the personas being deleted.
+ * rounds, attachments cascade). Returns the bucket keys it referenced so the
+ * caller can remove the files; the CTE's snapshot still sees the rows being deleted.
  */
 export async function deleteProject(id: string): Promise<string[]> {
   if (!isUuid(id)) return [];
@@ -122,7 +122,9 @@ export async function deleteProject(id: string): Promise<string[]> {
     `WITH gone AS (DELETE FROM projects WHERE id = $1 RETURNING id, logo_key)
      SELECT logo_key AS key FROM gone WHERE logo_key IS NOT NULL
      UNION ALL
-     SELECT p.portrait_key FROM personas p JOIN gone g ON g.id = p.project_id WHERE p.portrait_key IS NOT NULL`,
+     SELECT p.portrait_key FROM personas p JOIN gone g ON g.id = p.project_id WHERE p.portrait_key IS NOT NULL
+     UNION ALL
+     SELECT a.key FROM attachments a JOIN gone g ON g.id = a.project_id`,
     [id],
   );
   return rows.map((r) => r.key);
@@ -177,7 +179,7 @@ export async function failSegmentsRun(id: string, error: string) {
 /**
  * Replaces the project's segments and personas (and with them, their interviews)
  * in one transaction, so a bad row leaves the old set intact. Returns the old
- * personas' portrait keys for the caller to delete from the bucket.
+ * personas' portraits and interview images for the caller to delete from the bucket.
  */
 export async function saveSegments(id: string, result: SegmentAnalysis): Promise<string[]> {
   // One persona per segment id: a duplicate or missing id would break the unique key mid-replace.
@@ -185,6 +187,11 @@ export async function saveSegments(id: string, result: SegmentAnalysis): Promise
   const segments = [...byId.values()].sort((a, b) => (b.priority_score ?? 0) - (a.priority_score ?? 0));
   if (!segments.length) throw new Error("No usable segments came back");
   return transaction(async (q) => {
+    const images = await q<{ key: string }>(
+      `DELETE FROM attachments a USING interview_messages m, personas p
+       WHERE a.message_id = m.id AND m.persona_id = p.id AND p.project_id = $1 RETURNING a.key`,
+      [id],
+    );
     const old = await q<{ portrait_key: string | null }>("DELETE FROM personas WHERE project_id = $1 RETURNING portrait_key", [id]);
     for (const [i, seg] of segments.entries()) {
       const preview =
@@ -210,7 +217,7 @@ export async function saveSegments(id: string, result: SegmentAnalysis): Promise
          panel_persona_ids = '{}', updated_at = now() WHERE id = $1`,
       [id, JSON.stringify(segments)],
     );
-    return old.flatMap((r) => (r.portrait_key ? [r.portrait_key] : []));
+    return [...old.flatMap((r) => (r.portrait_key ? [r.portrait_key] : [])), ...images.map((r) => r.key)];
   });
 }
 
@@ -274,28 +281,107 @@ export async function getPortraitKey(personaId: string) {
   return (await one<{ portrait_key: string | null }>("SELECT portrait_key FROM personas WHERE id = $1", [personaId]))?.portrait_key ?? undefined;
 }
 
+// Attachments
+
+/** An image in the bucket, with the key the browser never sees. */
+export interface AttachmentRow {
+  id: string;
+  key: string;
+  content_type: string;
+  width: number;
+  height: number;
+}
+
+/** What the browser gets: served by app/api/attachments. */
+export interface ImageView {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
+export const imageView = (a: AttachmentRow): ImageView => ({ id: a.id, url: `/api/attachments/${a.id}`, width: a.width, height: a.height });
+
+/** A message's or round's images in the order they were attached, as a json column. */
+const attached = (column: "message_id" | "panel_round_id", owner: string) =>
+  `coalesce((SELECT json_agg(json_build_object('id', a.id, 'key', a.key, 'content_type', a.content_type, 'width', a.width, 'height', a.height)
+     ORDER BY a.position) FROM attachments a WHERE a.${column} = ${owner}), '[]')`;
+
+export async function addAttachment(projectId: string, a: Omit<AttachmentRow, "id">) {
+  return (await one<AttachmentRow>(
+    `INSERT INTO attachments (project_id, key, content_type, width, height) VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, key, content_type, width, height`,
+    [projectId, a.key, a.content_type, a.width, a.height],
+  ))!;
+}
+
+/** The project's images that nothing has claimed yet, in the order asked for; any other id is left out. */
+export async function unclaimedAttachments(projectId: string, ids: string[]): Promise<AttachmentRow[]> {
+  const wanted = [...new Set(ids.filter(isUuid))];
+  if (!isUuid(projectId) || !wanted.length) return [];
+  const rows = await query<AttachmentRow>(
+    `SELECT id, key, content_type, width, height FROM attachments
+     WHERE project_id = $1 AND id = ANY($2::uuid[]) AND message_id IS NULL AND panel_round_id IS NULL`,
+    [projectId, wanted],
+  );
+  return wanted.flatMap((id) => rows.filter((r) => r.id === id));
+}
+
+export async function getAttachment(id: string) {
+  if (!isUuid(id)) return undefined;
+  return one<AttachmentRow>("SELECT id, key, content_type, width, height FROM attachments WHERE id = $1", [id]);
+}
+
+/** Drops images picked a day ago and never sent; returns their keys for the bucket. */
+export async function deleteAbandonedAttachments() {
+  const rows = await query<{ key: string }>(
+    `DELETE FROM attachments WHERE message_id IS NULL AND panel_round_id IS NULL
+       AND created_at < now() - interval '1 day' RETURNING key`,
+  );
+  return rows.map((r) => r.key);
+}
+
+/** Hands unclaimed images to what they were sent with, keeping their order. */
+async function claim(q: typeof query, column: "message_id" | "panel_round_id", owner: string, ids: string[]) {
+  if (!ids.length) return;
+  const rows = await q(
+    `UPDATE attachments SET ${column} = $1, position = array_position($2::uuid[], id)
+     WHERE id = ANY($2::uuid[]) AND message_id IS NULL AND panel_round_id IS NULL RETURNING id`,
+    [owner, ids],
+  );
+  // Another tab sent the same images first; roll back rather than store a message missing what it showed.
+  if (rows.length !== ids.length) throw new Error("attachments already claimed");
+}
+
 // Interviews
 
 export interface MessageRow {
   id: string;
   role: "user" | "persona";
   content: string;
+  attachments: AttachmentRow[];
   created_at: Date;
 }
 
 export async function listMessages(personaId: string) {
   return query<MessageRow>(
-    "SELECT id, role, content, created_at FROM interview_messages WHERE persona_id = $1 ORDER BY id",
+    `SELECT m.id, m.role, m.content, ${attached("message_id", "m.id")} AS attachments, m.created_at
+     FROM interview_messages m WHERE m.persona_id = $1 ORDER BY m.id`,
     [personaId],
   );
 }
 
-export async function addMessage(personaId: string, role: MessageRow["role"], content: string) {
-  return (await one<MessageRow>(
-    `INSERT INTO interview_messages (persona_id, role, content) VALUES ($1, $2, $3)
-     RETURNING id, role, content, created_at`,
-    [personaId, role, content],
-  ))!;
+/** Stores a message with the images sent along with it (already checked to be unclaimed). */
+export async function addMessage(personaId: string, role: MessageRow["role"], content: string, attachments: AttachmentRow[] = []) {
+  return transaction(async (q) => {
+    const [row] = await q<Omit<MessageRow, "attachments">>(
+      `INSERT INTO interview_messages (persona_id, role, content) VALUES ($1, $2, $3)
+       RETURNING id, role, content, created_at`,
+      [personaId, role, content],
+    );
+    await claim(q, "message_id", row.id, attachments.map((a) => a.id));
+    return { ...row, attachments };
+  });
 }
 
 /** Stores a newer summary; an older one finishing late never overwrites it. */
@@ -311,11 +397,12 @@ export async function saveInterviewSummary(personaId: string, summary: string, t
 export async function recentInterviews(projectId: string, limit = 20) {
   if (!isUuid(projectId)) return [];
   // Each persona's latest message straight off the (persona_id, id) index, not the whole transcript.
-  return query<{ persona_id: string; last_at: Date; last_content: string; last_role: MessageRow["role"]; count: number }>(
+  return query<{ persona_id: string; last_at: Date; last_content: string; last_role: MessageRow["role"]; last_images: number; count: number }>(
     `SELECT p.id AS persona_id, m.created_at AS last_at, m.content AS last_content, m.role AS last_role,
+            (SELECT count(*)::int FROM attachments a WHERE a.message_id = m.id) AS last_images,
             (SELECT count(*)::int FROM interview_messages c WHERE c.persona_id = p.id) AS count
      FROM personas p
-     JOIN LATERAL (SELECT created_at, content, role FROM interview_messages
+     JOIN LATERAL (SELECT id, created_at, content, role FROM interview_messages
                    WHERE persona_id = p.id ORDER BY id DESC LIMIT 1) m ON true
      WHERE p.project_id = $1
      ORDER BY m.created_at DESC LIMIT $2`,
@@ -332,14 +419,16 @@ export async function setPanel(projectId: string, personaIds: string[]) {
 export interface PanelRound {
   id: string;
   question: string;
+  images: ImageView[];
   persona_ids: string[];
   answers: Record<string, { content: string | null; error: string | null }>;
 }
 
 export async function listPanelRounds(projectId: string): Promise<PanelRound[]> {
   if (!isUuid(projectId)) return [];
-  const rounds = await query<{ id: string; question: string; persona_ids: string[] }>(
-    "SELECT id::text, question, persona_ids FROM panel_rounds WHERE project_id = $1 ORDER BY id",
+  const rounds = await query<{ id: string; question: string; attachments: AttachmentRow[]; persona_ids: string[] }>(
+    `SELECT r.id::text, r.question, ${attached("panel_round_id", "r.id")} AS attachments, r.persona_ids
+     FROM panel_rounds r WHERE r.project_id = $1 ORDER BY r.id`,
     [projectId],
   );
   const answers = await query<{ round_id: string; persona_id: string; content: string | null; error: string | null }>(
@@ -348,24 +437,33 @@ export async function listPanelRounds(projectId: string): Promise<PanelRound[]> 
     [projectId],
   );
   return rounds.map((r) => ({
-    ...r,
+    id: r.id,
+    question: r.question,
+    images: r.attachments.map(imageView),
+    persona_ids: r.persona_ids,
     answers: Object.fromEntries(
       answers.filter((a) => a.round_id === r.id).map((a) => [a.persona_id, { content: a.content, error: a.error }]),
     ),
   }));
 }
 
-export async function createPanelRound(projectId: string, question: string, personaIds: string[]) {
-  return (await one<{ id: string }>(
-    "INSERT INTO panel_rounds (project_id, question, persona_ids) VALUES ($1, $2, $3) RETURNING id::text",
-    [projectId, question, personaIds],
-  ))!.id;
+/** Opens a round with the images it asks about (already checked to be unclaimed). */
+export async function createPanelRound(projectId: string, question: string, personaIds: string[], attachments: AttachmentRow[] = []) {
+  return transaction(async (q) => {
+    const [row] = await q<{ id: string }>(
+      "INSERT INTO panel_rounds (project_id, question, persona_ids) VALUES ($1, $2, $3) RETURNING id::text",
+      [projectId, question, personaIds],
+    );
+    await claim(q, "panel_round_id", row.id, attachments.map((a) => a.id));
+    return row.id;
+  });
 }
 
 export async function getPanelRound(projectId: string, roundId: string) {
   if (!/^\d+$/.test(roundId)) return undefined;
-  return one<{ id: string; question: string; persona_ids: string[]; points_status: string }>(
-    "SELECT id::text, question, persona_ids, points_status FROM panel_rounds WHERE id = $1 AND project_id = $2",
+  return one<{ id: string; question: string; attachments: AttachmentRow[]; persona_ids: string[]; points_status: string }>(
+    `SELECT r.id::text, r.question, ${attached("panel_round_id", "r.id")} AS attachments, r.persona_ids, r.points_status
+     FROM panel_rounds r WHERE r.id = $1 AND r.project_id = $2`,
     [roundId, projectId],
   );
 }
@@ -404,8 +502,9 @@ export async function panelRoundAnswers(roundId: string, personaId?: string) {
 
 /** Earlier panel questions this persona answered, oldest first, as chat history. */
 export async function panelHistory(personaId: string, beforeRoundId: string) {
-  return query<{ question: string; content: string }>(
-    `SELECT r.question, a.content FROM panel_answers a JOIN panel_rounds r ON r.id = a.round_id
+  return query<{ question: string; images: number; content: string }>(
+    `SELECT r.question, (SELECT count(*)::int FROM attachments i WHERE i.panel_round_id = r.id) AS images, a.content
+     FROM panel_answers a JOIN panel_rounds r ON r.id = a.round_id
      WHERE a.persona_id = $1 AND a.content IS NOT NULL AND r.id < $2 ORDER BY r.id`,
     [personaId, beforeRoundId],
   );
