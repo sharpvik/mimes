@@ -1,10 +1,10 @@
 import "server-only";
 import * as data from "./data";
-import { analyzeSegments, EngineError } from "./engine";
+import { analyzeSegments, EngineError, enhanceProblemSeverity } from "./engine";
 import { portraitsEnabled, runPortraits } from "./portraits";
 import { deleteFile } from "./storage";
 
-// The two slow engine calls (20s – 3min). Callers start them with after(), so
+// The slow engine calls (20s – 3min). Callers start them with after(), so
 // they finish after the response; the page polls the status columns meanwhile.
 
 const message = (e: unknown) =>
@@ -32,6 +32,24 @@ export async function runSegments(projectId: string) {
   if (portraitsEnabled()) {
     const ids = (await data.listPersonas(projectId)).map((p) => p.id);
     await runPortraits(projectId, await data.startPortraitRuns(projectId, ids));
+  }
+}
+
+/** Scores how severe the problem is from complaints the engine finds online. Needs the analysis's problem statement. */
+export async function runSeverity(projectId: string, started: Date) {
+  try {
+    const p = await data.getProject(projectId);
+    if (!p) return;
+    if (!p.analysis) throw new EngineError("Analyze the idea first.");
+    const severity = await enhanceProblemSeverity({
+      problem: p.analysis.problemStatement || p.business_idea,
+      solution: p.analysis.solution,
+      projectName: p.name,
+    });
+    await data.saveSeverity(projectId, started, severity);
+  } catch (e) {
+    console.error("severity run failed", projectId, e);
+    await data.failSeverityRun(projectId, started, message(e));
   }
 }
 

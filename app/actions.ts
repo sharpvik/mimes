@@ -10,7 +10,7 @@ import { analyzeProject, EngineError } from "@/lib/engine";
 import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
 import { ChatError, compactInterview, interviewOpener, interviewReply, panelReply } from "@/lib/interviews";
 import { portraitsEnabled, runPortraits } from "@/lib/portraits";
-import { runFullProfile, runSegments } from "@/lib/runs";
+import { runFullProfile, runSegments, runSeverity } from "@/lib/runs";
 import { deleteFile } from "@/lib/storage";
 
 export type FormState = {
@@ -42,7 +42,7 @@ function readProjectForm(form: FormData): { input?: data.ProjectInput; state?: F
   return Object.keys(fields).length ? { state: { fields, values: input } } : { input };
 }
 
-async function analyze(projectId: string, input: data.ProjectInput) {
+async function analyze(projectId: string, input: data.ProjectInput, rescore = true) {
   const t0 = Date.now();
   try {
     const analysis = await analyzeProject({
@@ -54,7 +54,21 @@ async function analyze(projectId: string, input: data.ProjectInput) {
     await data.saveAnalysis(projectId, { analysis }, Date.now() - t0);
   } catch (e) {
     await data.saveAnalysis(projectId, { error: engineMessage(e) }, Date.now() - t0);
+    return;
   }
+  // A fresh reading of the problem gets a fresh severity score, in the background.
+  if (rescore) await startSeverity(projectId);
+}
+
+async function startSeverity(projectId: string) {
+  const started = await data.startSeverityRun(projectId);
+  if (started) after(() => runSeverity(projectId, started));
+}
+
+/** Scores the problem again, e.g. after a failed run. Does nothing for a project not analyzed yet. */
+export async function checkSeverityAction(projectId: string) {
+  await startSeverity(projectId);
+  refresh();
 }
 
 export async function createProjectAction(_: FormState, form: FormData): Promise<FormState> {
@@ -74,9 +88,12 @@ export async function createProjectAction(_: FormState, form: FormData): Promise
 export async function reanalyzeProjectAction(projectId: string, _: FormState, form: FormData): Promise<FormState> {
   const { input, state } = readProjectForm(form);
   if (!input) return state!;
-  if (!(await data.getProject(projectId))) return { error: "That project no longer exists.", values: input };
+  const before = await data.getProject(projectId);
+  if (!before) return { error: "That project no longer exists.", values: input };
   await data.updateProjectInput(projectId, input);
-  await analyze(projectId, input);
+  // The crawl is paid and slow: a new region, stage or focus doesn't change the problem it scores.
+  const rescore = !before.severity || before.severity_status === "failed" || before.name !== input.name || before.business_idea !== input.business_idea;
+  await analyze(projectId, input, rescore);
   refresh();
   return {};
 }

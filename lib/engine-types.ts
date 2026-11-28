@@ -11,6 +11,31 @@ export interface ProjectAnalysis {
   howItWorks: string;
 }
 
+/** POST /api/problem-severity/enhance (reference section 2.5). */
+export interface ProblemSeverity {
+  urgency_score: number;
+  intensity_score: number;
+  frequency_score: number;
+  urgency_justification: string;
+  intensity_justification: string;
+  frequency_justification: string;
+  /** 0–100, computed by the service; don't recompute it. */
+  overall_score: number;
+  severity_classification: "critical" | "moderate" | "minor";
+  expected_cadence: string;
+  complaint_themes: {
+    theme: string;
+    description: string;
+    /** source_url is null when the "evidence" is our own problem statement echoed back. */
+    evidence: { quote: string; source_url: string | null; source_platform: string }[];
+  }[];
+  most_common_workaround: string;
+  economic_signal: string;
+  go_no_go: "go" | "no_go";
+  final_verdict: string;
+  sources: { platform: string; title: string; url: string; evidence_count: number }[];
+}
+
 export interface Segment {
   segment_id: string;
   name: string;

@@ -73,7 +73,9 @@ deploying, and skips the deploy if they fail.
   scales each to 2048px and uploads it when picked (`components/app/upload-image.ts`); the message
   claims it on send. Personas get them as data URLs; the 8 most recent stay in view, older ones
   become a line saying they were shown. Served by `app/api/attachments/[id]`.
-- `lib/runs.ts`: the slow persona-generation calls, run after the response with `after()`; pages poll while they run.
+- `lib/runs.ts`: the slow engine calls (segments, full profiles, problem severity), run after the response
+  with `after()`; pages poll the status columns while they run. Each analysis starts a severity run
+  (`/api/problem-severity/enhance`, 20–60s), shown on the project page by `components/app/Severity.tsx`.
 - `app/actions.ts`: server actions behind every form and button.
 - `docs/api-examples/`: recorded engine requests and responses.
 

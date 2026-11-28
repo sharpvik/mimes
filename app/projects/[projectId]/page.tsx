@@ -5,10 +5,12 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { deleteProjectAction, findSegmentsAction, reanalyzeProjectAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
+import { CardHeading } from "@/components/app/CardHeading";
 import { DeleteProjectButton } from "@/components/app/DeleteProjectButton";
 import { PageHeader, PageSkeleton } from "@/components/app/PageHeader";
 import { ProjectLogo } from "@/components/app/LogoPicker";
 import { ProjectForm } from "@/components/app/ProjectForm";
+import { Severity } from "@/components/app/Severity";
 import { Badge } from "@/components/ds/Badge";
 import { Card } from "@/components/ds/Card";
 import { Icon } from "@/components/ds/Icon";
@@ -38,7 +40,10 @@ async function Project({ params }: Pick<PageProps<"/projects/[projectId]">, "par
         sub="Here's your idea and how we read it. Change anything on the left and run it again if we got it wrong."
         actions={<DeleteProjectButton name={p.name} action={deleteProjectAction.bind(null, p.id)} />} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 24, alignItems: "start" }}>
-        <ProjectForm action={reanalyzeProjectAction.bind(null, p.id)} submitLabel="Analyze again" initial={p} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
+          <ProjectForm action={reanalyzeProjectAction.bind(null, p.id)} submitLabel="Analyze again" initial={p} />
+          {a && <Severity project={p} />}
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h2 style={{ margin: 0, font: "var(--type-h3)" }}>Here&apos;s how we read it</h2>
@@ -72,13 +77,8 @@ async function Project({ params }: Pick<PageProps<"/projects/[projectId]">, "par
 
 function Block({ icon, title, text }: { icon: string; title: string; text: string }) {
   return (
-    <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <span style={{ width: 32, height: 32, borderRadius: 10, background: "var(--accent-soft)", color: "var(--accent)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-          <Icon name={icon} size={17} />
-        </span>
-        <span style={{ font: "var(--type-title)" }}>{title}</span>
-      </div>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <CardHeading icon={icon}>{title}</CardHeading>
       <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>{text}</p>
     </Card>
   );
