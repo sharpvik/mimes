@@ -1,5 +1,5 @@
 import "server-only";
-import type { ProjectAnalysis, SegmentAnalysis, SegmentRequest } from "./engine-types";
+import type { ProblemSeverity, ProjectAnalysis, SegmentAnalysis, SegmentRequest } from "./engine-types";
 
 // The engine answers with { success, data | response | error }. Browsers
 // cannot call it (no CORS), so every call goes through here, on the server.
@@ -57,6 +57,19 @@ export async function analyzeProject(input: {
 }): Promise<ProjectAnalysis> {
   const res = await post<{ data: ProjectAnalysis }>("/api/projects/analyze", input, 90);
   return res.data;
+}
+
+/** Scores the problem against complaints the engine crawls for: 20–60s. */
+export async function enhanceProblemSeverity(input: { problem: string; solution?: string; projectName?: string }): Promise<ProblemSeverity> {
+  try {
+    return (await post<{ data: ProblemSeverity }>("/api/problem-severity/enhance", input, 120)).data;
+  } catch (e) {
+    // The reference: a 404 means nobody online talks about the problem as worded, not a fault.
+    if (e instanceof EngineError && e.status === 404) {
+      throw new EngineError("We couldn't find people complaining about this problem online. Try describing it more specifically.", 404);
+    }
+    throw e;
+  }
 }
 
 export async function analyzeSegments(input: SegmentRequest): Promise<SegmentAnalysis> {

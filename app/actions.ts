@@ -10,7 +10,7 @@ import { analyzeProject, EngineError } from "@/lib/engine";
 import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
 import { ChatError, compactInterview, interviewOpener, interviewReply, panelReply } from "@/lib/interviews";
 import { portraitsEnabled, runPortraits } from "@/lib/portraits";
-import { runFullProfile, runSegments } from "@/lib/runs";
+import { runFullProfile, runSegments, runSeverity } from "@/lib/runs";
 import { deleteFile } from "@/lib/storage";
 
 export type FormState = {
@@ -54,7 +54,22 @@ async function analyze(projectId: string, input: data.ProjectInput) {
     await data.saveAnalysis(projectId, { analysis }, Date.now() - t0);
   } catch (e) {
     await data.saveAnalysis(projectId, { error: engineMessage(e) }, Date.now() - t0);
+    return;
   }
+  // A fresh reading of the problem gets a fresh severity score, in the background.
+  await startSeverity(projectId);
+}
+
+async function startSeverity(projectId: string) {
+  const started = await data.startSeverityRun(projectId);
+  if (started) after(() => runSeverity(projectId, started));
+}
+
+/** Scores the problem again, e.g. after a failed run. */
+export async function checkSeverityAction(projectId: string) {
+  if (!(await data.getProject(projectId))?.analysis) return;
+  await startSeverity(projectId);
+  refresh();
 }
 
 export async function createProjectAction(_: FormState, form: FormData): Promise<FormState> {
