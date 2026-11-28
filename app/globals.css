@@ -184,5 +184,5 @@ a:hover { color: var(--accent-pressed); text-decoration: underline; text-underli
   .grid-2, .grid-main-aside { grid-template-columns: minmax(0, 1fr); }
   .segment-header { display: none !important; }
   .segment-row { grid-template-columns: 28px minmax(0, 1fr) 20px !important; }
-  .segment-row > :nth-child(3), .segment-row > :nth-child(4), .segment-row > :nth-child(5) { display: none; }
+  .segment-row > .segment-extra { display: none; }
 }

@@ -104,7 +104,7 @@ function personaBrief(x: data.PersonaRow): string {
     ["How you spend", f?.market_insights?.spending_behavior],
     ["What you want", list(ps?.goals)],
     ["What you value", list(ps?.values)],
-    ["What drives you", list(ps?.motivations) || x.segment.driving_motivation],
+    ["What drives you", list(ps?.motivations) || x.segment.driving_motivation || x.preview?.driving_motivation],
     ["What frustrates you", list(ps?.frustrations)],
     ["Where this product might fit your life", f?.ai_generated_content?.solution_narrative],
     ["Your group", [x.segment_name, x.segment.description].filter(Boolean).join(": ")],

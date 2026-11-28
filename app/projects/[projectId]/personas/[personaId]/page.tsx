@@ -16,7 +16,7 @@ import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import { ScoreBar } from "@/components/ds/ScoreBar";
 import * as data from "@/lib/data";
 import type { Persona } from "@/lib/engine-types";
-import { asList, formatSize, personaView } from "@/lib/persona";
+import { asList, formatSize, personaView, segmentScore } from "@/lib/persona";
 import { portraitsEnabled } from "@/lib/portraits";
 import { ProfileTabs } from "./ProfileTabs";
 
@@ -57,8 +57,8 @@ async function Profile({ params }: Pick<PageProps<"/projects/[projectId]/persona
             {v.age && <span style={{ fontWeight: 500, color: "var(--text-tertiary)" }}>, {v.age}</span>}
           </h1>
           <span style={{ font: "var(--type-body)", color: "var(--text-secondary)" }}>{[v.occupation, v.location].filter(Boolean).join(" · ")}</span>
-          {row.segment.driving_motivation && (
-            <p style={{ margin: "6px 0 0", font: "400 16px/24px var(--font-sans)", color: "var(--text-primary)", textWrap: "pretty", maxWidth: 620 }}>{row.segment.driving_motivation}</p>
+          {v.motivation && (
+            <p style={{ margin: "6px 0 0", font: "400 16px/24px var(--font-sans)", color: "var(--text-primary)", textWrap: "pretty", maxWidth: 620 }}>{v.motivation}</p>
           )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "flex-end" }}>
@@ -135,9 +135,9 @@ function SegmentFacts({ segment: s }: { segment: data.PersonaRow["segment"] }) {
   return (
     <Card tone="sunken" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ font: "var(--type-title)" }}>Their segment</div>
-      {s.business_fit_score != null && <ScoreBar label="Business fit" value={s.business_fit_score} />}
-      {s.accessibility_score != null && <ScoreBar label="Ease of reach" value={s.accessibility_score} tone="neutral" />}
-      {s.market_share_potential != null && <ScoreBar label="Obtainable share" value={s.market_share_potential} tone="success" />}
+      {segmentScore(s.business_fit_score) && <ScoreBar label="Business fit" value={segmentScore(s.business_fit_score)} />}
+      {segmentScore(s.accessibility_score) && <ScoreBar label="Ease of reach" value={segmentScore(s.accessibility_score)} tone="neutral" />}
+      {segmentScore(s.market_share_potential) && <ScoreBar label="Obtainable share" value={segmentScore(s.market_share_potential)} tone="success" />}
       <Fact k="Estimated size" v={formatSize(s.estimated_size)} mono />
     </Card>
   );
@@ -198,7 +198,9 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
             <div style={{ font: "var(--type-title)" }}>Money</div>
             {m.spending_behavior && <Fact k="How they spend" v={m.spending_behavior} />}
             {m.avg_customer_value != null && <Fact k="Average customer value" v={String(m.avg_customer_value)} />}
-            {m.growth_potential && <Fact k="Growth potential" v={m.growth_potential} />}
+            {/* The engine sends a 0–1 number, the reference a string. */}
+            {typeof m.growth_potential === "string" ? <Fact k="Growth potential" v={m.growth_potential} />
+              : segmentScore(m.growth_potential) && <ScoreBar label="Growth potential" value={m.growth_potential} tone="success" />}
           </Card>
           <List title="Competitive threats" items={asList(m.competitive_threats)} icon="swords" />
         </div>
@@ -212,7 +214,8 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
           {ai.pain_point_analysis && <Prose title="Pain points" text={ai.pain_point_analysis} />}
           {ai.solution_narrative && <Prose title="How your idea fits" text={ai.solution_narrative} />}
           {ai.competitive_positioning && <Prose title="Positioning" text={ai.competitive_positioning} />}
-          {ai.channel_recommendations && <Prose title="Reaching them" text={ai.channel_recommendations} />}
+          {typeof ai.channel_recommendations === "string" ? <Prose title="Reaching them" text={ai.channel_recommendations} />
+            : <List title="Reaching them" items={ai.channel_recommendations ?? []} icon="send" />}
         </div>
       ),
     },

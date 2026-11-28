@@ -68,7 +68,7 @@ const personas = await call(
   300,
   { allowFailure: true },
 );
-// The persona endpoint is broken on the service right now; fall back to a
+// If the persona endpoint fails (it has before), fall back to a
 // hand-written persona in the documented Persona shape so chat still runs.
 const full = personas?.data.full_personas[0] ?? {
   name: "Priya Raman",

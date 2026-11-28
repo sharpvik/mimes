@@ -12,6 +12,8 @@ export interface PersonaView {
   segmentType: SegmentType;
   segmentName: string;
   description?: string;
+  /** The engine puts this on the preview persona, not on the segment as documented. */
+  motivation?: string;
   confidence?: number;
   hasFullProfile: boolean;
   /** Served by app/api/portraits; the key in the query string busts caches when it changes. */
@@ -38,12 +40,55 @@ export function personaView(p: PersonaRow): PersonaView {
     segmentType: p.segment_type,
     segmentName: p.segment_name,
     description: p.preview?.preview_description || p.segment.driving_motivation || p.segment.description,
+    motivation: p.segment.driving_motivation || p.preview?.driving_motivation,
     confidence: full?.confidence_score,
     hasFullProfile: !!full,
     portraitUrl: p.portrait_key ? `/api/portraits/${p.id}?v=${encodeURIComponent(p.portrait_key.split("/").pop()!)}` : undefined,
     portraitStatus: p.portrait_status,
   };
 }
+
+/** A segment trait the engine describes in prose, reduced to 1–4 for a meter; `detail` is the full sentence. */
+export interface SegmentLevel {
+  label: string;
+  value: 1 | 2 | 3 | 4;
+  detail: string;
+}
+
+const intensities: Record<string, SegmentLevel["value"]> = { low: 1, moderate: 2, medium: 2, high: 3, "very high": 4, extreme: 4, critical: 4 };
+const intensity = /^\s*(very high|extreme|critical|high|moderate|medium|low)(?:\s+to\s+(very high|extreme|critical|high|moderate|medium|low))?\b/i;
+
+/** key_characteristics.problem_intensity opens with a level ("Low to Medium - not seeking…"); a range counts as its upper end. */
+export function painLevel(text: unknown): SegmentLevel | undefined {
+  const m = typeof text === "string" ? text.match(intensity) : null;
+  if (!m) return undefined;
+  const label = m[0].trim();
+  return { label: label[0].toUpperCase() + label.slice(1).toLowerCase(), value: intensities[(m[2] ?? m[1]).toLowerCase()], detail: text as string };
+}
+
+const horizons: [RegExp, string, SegmentLevel["value"]][] = [
+  [/\b(immediate(ly)?|urgent(ly)?|asap)\b/i, "Immediate", 4],
+  [/\b(short[- ]term|days|weeks)\b/i, "Within weeks", 3],
+  [/\b(medium[- ]term|months)\b/i, "Within months", 2],
+  [/\blong[- ]term\b/i, "Long term", 1],
+];
+
+/**
+ * key_characteristics.time_horizon is a sentence that may or may not open with a level, and the
+ * level can mislead ("Medium - needs a solution within weeks"), so the earliest time phrase wins.
+ */
+export function urgencyLevel(text: unknown): SegmentLevel | undefined {
+  if (typeof text !== "string") return undefined;
+  let best: { at: number; label: string; value: SegmentLevel["value"] } | undefined;
+  for (const [re, label, value] of horizons) {
+    const at = text.search(re);
+    if (at >= 0 && (!best || at < best.at)) best = { at, label, value };
+  }
+  return best && { label: best.label, value: best.value, detail: text };
+}
+
+/** A segment's 0–1 score, or undefined when the engine didn't compute it: it sends 0 then, not null. */
+export const segmentScore = (v: number | undefined) => (typeof v === "number" && v > 0 ? Math.min(1, v) : undefined);
 
 export const asList = (v: string[] | string | undefined): string[] =>
   Array.isArray(v) ? v : v ? v.split(/\s*[,;]\s*/).filter(Boolean) : [];
