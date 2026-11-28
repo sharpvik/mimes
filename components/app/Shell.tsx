@@ -23,17 +23,19 @@ export function Shell({ projectId, children }: { projectId?: Promise<string>; ch
 async function Sidebar({ projectId }: { projectId?: Promise<string> }) {
   await connection();
   const id = projectId ? await projectId : undefined;
-  const [projects, project, personas, recent] = await Promise.all([
+  const [projects, project, personas, recent, openPoints] = await Promise.all([
     data.listProjects(),
     id ? data.getProject(id) : undefined,
     id ? data.listPersonas(id) : [],
     id ? data.recentInterviews(id, 3) : [],
+    id ? data.countOpenActionPoints(id) : 0,
   ]);
   const byId = new Map(personas.map((p) => [p.id, personaView(p)]));
   return (
     <SidebarView
       projects={projects.map((p) => ({ id: p.id, name: p.name, logo: logoUrl(p), meta: stageLabel(p.development_stage) + " · " + p.region }))}
       current={project && { id: project.id, name: project.name, logo: logoUrl(project), meta: stageLabel(project.development_stage) + " · " + project.region }}
+      actionCount={openPoints}
       panelCount={project?.panel_persona_ids.filter((x) => byId.has(x)).length ?? 0}
       recent={recent.flatMap((r) => {
         const p = byId.get(r.persona_id);

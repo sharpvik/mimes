@@ -2,10 +2,14 @@
 
 Customer-development interviews with synthetic personas. Describe an idea, get
 it summarized, find the customer segments worth talking to, then interview a
-persona from each segment one-on-one or as a panel.
+persona from each segment one-on-one or as a panel. As the conversations go,
+the things worth acting on ("Add Google Calendar sync", "Price it at a flat
+$20/month") are collected as action points, each backed by the quotes behind it.
 
-Next.js 16 (App Router, Cache Components) on Postgres. The AI work is done by
-the Python AI engine described in `docs/python-ai-service-api.md`; the UI
+Next.js 16 (App Router, Cache Components) on Postgres. Project analysis,
+segments and personas come from the Python AI engine described in
+`docs/python-ai-service-api.md`; interviews, panels, action points and
+portraits run on OpenAI from this app. The UI
 follows the design system in `design/` (ported to `components/ds/`).
 
 ## Local development
@@ -25,7 +29,7 @@ FILES_BUCKET=mimes-files
 FILES_ACCESS_KEY_ID=dev
 FILES_SECRET_ACCESS_KEY=dev
 ENV
-gg resource secrets mimes/openai >> .env.local     # OPENAI_API_KEY, for persona portraits
+gg resource secrets mimes/openai >> .env.local     # OPENAI_API_KEY: interviews, panels, portraits
 npm install
 npm run db:migrate
 npm run dev
@@ -48,14 +52,20 @@ deploying, and skips the deploy if they fail.
 
 | Variable | From | Used for |
 |---|---|---|
-| `DB_URL` | Gagarin `db` resource | everything the engine returns, plus interviews and panels |
+| `DB_URL` | Gagarin `db` resource | everything the engine returns, transcripts, action points, model token usage |
 | `FILES_*` | Gagarin `files` bucket | persona portraits and project logos |
-| `OPENAI_API_KEY` | Gagarin `openai` external | painting persona portraits (optional: without it the buttons are hidden) |
-| `PLATFORM_BASE_URL` | Gagarin `platform` external | the AI engine |
+| `OPENAI_API_KEY` | Gagarin `openai` external | interviews, panels, action points and persona portraits |
+| `PLATFORM_BASE_URL` | Gagarin `platform` external | the AI engine (analysis, segments, personas) |
 
 ## Where things live
 
 - `lib/engine.ts`: the only code that calls the AI engine (server-side; it sends no CORS headers).
+- `lib/interviews.ts`: persona replies for interviews and panels on the OpenAI Responses API
+  (`gpt-6.1-terra`, `store: false`). Transcripts stay in Postgres; long interviews keep a running
+  summary plus the last 16 messages, and the shared project prefix is prompt-cached.
+- `lib/action-points.ts`: reads each interview exchange and each finished panel round, after the
+  response, and records or reinforces action points with their quotes.
+- Every model call logs its tokens (input, cached, output, reasoning) to the `ai_usage` table.
 - `lib/data.ts`, `lib/db.ts`: Postgres access. The schema lives in `migrations/`.
 - `lib/storage.ts`, `lib/portraits.ts`, `lib/logos.ts`: the bucket, OpenAI portraits, project logos.
 - `lib/runs.ts`: the slow persona-generation calls, run after the response with `after()`; pages poll while they run.

@@ -4,10 +4,10 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import * as data from "@/lib/data";
-import { analyzeProject, chat, EngineError } from "@/lib/engine";
-import type { ChatTurn } from "@/lib/engine-types";
+import { pointsFromInterview, pointsFromPanel } from "@/lib/action-points";
+import { analyzeProject, EngineError } from "@/lib/engine";
 import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
-import { chatPersona, chatProject, otherPersonas } from "@/lib/persona";
+import { ChatError, compactInterview, interviewOpener, interviewReply, panelReply } from "@/lib/interviews";
 import { portraitsEnabled, runPortraits } from "@/lib/portraits";
 import { runFullProfile, runSegments } from "@/lib/runs";
 import { deleteFile } from "@/lib/storage";
@@ -125,27 +125,16 @@ export async function generatePortraitsAction(projectId: string, personaId?: str
 
 export type ChatResult = { messages?: data.MessageRow[]; error?: string };
 
-async function interviewContext(projectId: string, personaId: string) {
-  const [project, personas] = await Promise.all([data.getProject(projectId), data.listPersonas(projectId)]);
-  const persona = personas.find((p) => p.id === personaId);
-  if (!project || !persona) return undefined;
-  return {
-    persona: chatPersona(persona),
-    project: chatProject(project),
-    otherPersonas: otherPersonas(personas, personaId),
-  };
-}
+const chatMessage = (e: unknown) => (e instanceof ChatError ? e.message : "Something went wrong. Try again.");
 
 /** The persona's opening line, once, for an interview with no messages yet. */
 export async function startInterviewAction(projectId: string, personaId: string): Promise<ChatResult> {
-  const ctx = await interviewContext(projectId, personaId);
-  if (!ctx) return { error: "That persona no longer exists." };
   if ((await data.listMessages(personaId)).length) return { messages: [] };
   try {
-    const reply = await chat({ ...ctx, history: [], isStart: true });
+    const reply = await interviewOpener(projectId, personaId);
     return { messages: [await data.addMessage(personaId, "persona", reply)] };
   } catch (e) {
-    return { error: engineMessage(e) };
+    return { error: chatMessage(e) };
   }
 }
 
@@ -153,19 +142,17 @@ export async function startInterviewAction(projectId: string, personaId: string)
 export async function sendInterviewMessageAction(projectId: string, personaId: string, text: string): Promise<ChatResult> {
   const message = text.trim().slice(0, MAX_MESSAGE);
   if (!message) return { error: "Type a question first." };
-  const ctx = await interviewContext(projectId, personaId);
-  if (!ctx) return { error: "That persona no longer exists." };
-  const history: ChatTurn[] = (await data.listMessages(personaId)).map((m) => ({
-    role: m.role === "user" ? "user" : "assistant",
-    content: m.content,
-  }));
   try {
-    const reply = await chat({ ...ctx, history, message });
+    const reply = await interviewReply(projectId, personaId, message);
     const asked = await data.addMessage(personaId, "user", message);
     const answered = await data.addMessage(personaId, "persona", reply);
+    after(async () => {
+      await pointsFromInterview(projectId, personaId, message, reply, answered.id);
+      await compactInterview(projectId, personaId);
+    });
     return { messages: [asked, answered] };
   } catch (e) {
-    return { error: engineMessage(e) };
+    return { error: chatMessage(e) };
   }
 }
 
@@ -199,19 +186,22 @@ export async function answerPanelAction(
 ): Promise<{ content?: string; error?: string }> {
   const round = await data.getPanelRound(projectId, roundId);
   if (!round || !round.persona_ids.includes(personaId)) return { error: "That question no longer exists." };
-  const ctx = await interviewContext(projectId, personaId);
-  if (!ctx) return { error: "That persona no longer exists." };
-  const history: ChatTurn[] = (await data.panelHistory(personaId, roundId)).flatMap((h) => [
-    { role: "user" as const, content: h.question },
-    { role: "assistant" as const, content: h.content },
-  ]);
+  let result: { content: string } | { error: string };
   try {
-    const content = await chat({ ...ctx, history, message: round.question });
-    await data.savePanelAnswer(roundId, personaId, { content });
-    return { content };
+    result = { content: await panelReply(projectId, personaId, roundId, round.question) };
   } catch (e) {
-    const error = engineMessage(e);
-    await data.savePanelAnswer(roundId, personaId, { error });
-    return { error };
+    result = { error: chatMessage(e) };
   }
+  await data.savePanelAnswer(roundId, personaId, result);
+  // The last answer in (or failure) hands the whole round to the action-point reader.
+  if (await data.claimPanelRoundPoints(roundId)) after(() => pointsFromPanel(projectId, roundId, round.question));
+  return result;
+}
+
+// Action points
+
+export async function setActionPointStatusAction(projectId: string, id: string, status: data.ActionPointStatus) {
+  if (!["open", "done", "dismissed"].includes(status)) return;
+  await data.setActionPointStatus(projectId, id, status);
+  refresh();
 }

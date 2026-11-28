@@ -45,6 +45,9 @@ export interface PersonaRow {
   portrait_status: RunStatus;
   portrait_error: string | null;
   portrait_started_at: Date | null;
+  /** Running summary of the interview up to and including message `interview_summary_through`. */
+  interview_summary: string | null;
+  interview_summary_through: string | null;
 }
 
 export interface ProjectInput {
@@ -286,6 +289,15 @@ export async function addMessage(personaId: string, role: MessageRow["role"], co
   ))!;
 }
 
+/** Stores a newer summary; an older one finishing late never overwrites it. */
+export async function saveInterviewSummary(personaId: string, summary: string, throughId: string) {
+  await query(
+    `UPDATE personas SET interview_summary = $2, interview_summary_through = $3
+     WHERE id = $1 AND coalesce(interview_summary_through, 0) < $3`,
+    [personaId, summary, throughId],
+  );
+}
+
 /** Personas with an interview, most recently active first. */
 export async function recentInterviews(projectId: string, limit = 20) {
   if (!isUuid(projectId)) return [];
@@ -354,6 +366,29 @@ export async function savePanelAnswer(roundId: string, personaId: string, result
   );
 }
 
+/** Claims a round for action-point extraction once every member has answered or failed. */
+export async function claimPanelRoundPoints(roundId: string): Promise<boolean> {
+  const row = await one<{ id: string }>(
+    `UPDATE panel_rounds r SET points_status = 'running'
+     WHERE r.id = $1 AND r.points_status = 'none'
+       AND (SELECT count(*) FROM panel_answers a WHERE a.round_id = r.id) >= cardinality(r.persona_ids)
+     RETURNING r.id::text`,
+    [roundId],
+  );
+  return !!row;
+}
+
+export async function finishPanelRoundPoints(roundId: string, status: "ready" | "failed") {
+  await query("UPDATE panel_rounds SET points_status = $2 WHERE id = $1", [roundId, status]);
+}
+
+export async function panelRoundAnswers(roundId: string) {
+  return query<{ persona_id: string; content: string }>(
+    "SELECT persona_id, content FROM panel_answers WHERE round_id = $1 AND content IS NOT NULL",
+    [roundId],
+  );
+}
+
 /** Earlier panel questions this persona answered, oldest first, as chat history. */
 export async function panelHistory(personaId: string, beforeRoundId: string) {
   return query<{ question: string; content: string }>(
@@ -361,4 +396,103 @@ export async function panelHistory(personaId: string, beforeRoundId: string) {
      WHERE a.persona_id = $1 AND a.content IS NOT NULL AND r.id < $2 ORDER BY r.id`,
     [personaId, beforeRoundId],
   );
+}
+
+// Model usage
+
+export interface Usage {
+  input_tokens: number;
+  cached_tokens: number;
+  output_tokens: number;
+  reasoning_tokens: number;
+}
+
+export async function logUsage(projectId: string, kind: string, model: string, u: Usage) {
+  await query(
+    `INSERT INTO ai_usage (project_id, kind, model, input_tokens, cached_tokens, output_tokens, reasoning_tokens)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [projectId, kind, model, u.input_tokens, u.cached_tokens, u.output_tokens, u.reasoning_tokens],
+  );
+}
+
+// Action points
+
+export type ActionPointStatus = "open" | "done" | "dismissed";
+
+export interface ActionPointRow {
+  id: string;
+  title: string;
+  detail: string;
+  category: string;
+  impact: 1 | 2 | 3;
+  status: ActionPointStatus;
+  updated_at: Date;
+  evidence: { persona_id: string; quote: string; message_id: string | null; panel_round_id: string | null; created_at: string }[];
+}
+
+/** Every point with its quotes, most impactful and best supported first. */
+export async function listActionPoints(projectId: string) {
+  if (!isUuid(projectId)) return [];
+  return query<ActionPointRow>(
+    `SELECT a.id::text, a.title, a.detail, a.category, a.impact, a.status, a.updated_at,
+            coalesce(json_agg(json_build_object('persona_id', e.persona_id, 'quote', e.quote,
+              'message_id', e.message_id::text, 'panel_round_id', e.panel_round_id::text, 'created_at', e.created_at)
+              ORDER BY e.id) FILTER (WHERE e.id IS NOT NULL), '[]') AS evidence
+     FROM action_points a LEFT JOIN action_point_evidence e ON e.action_point_id = a.id
+     WHERE a.project_id = $1
+     GROUP BY a.id
+     ORDER BY a.impact DESC, count(e.id) DESC, a.updated_at DESC`,
+    [projectId],
+  );
+}
+
+/** The open points, as the extractor sees them when deciding what is new. */
+export async function openActionPoints(projectId: string) {
+  return query<{ id: string; title: string; impact: number }>(
+    "SELECT id::text, title, impact FROM action_points WHERE project_id = $1 AND status = 'open' ORDER BY id",
+    [projectId],
+  );
+}
+
+export async function countOpenActionPoints(projectId: string) {
+  if (!isUuid(projectId)) return 0;
+  return (await one<{ n: number }>("SELECT count(*)::int AS n FROM action_points WHERE project_id = $1 AND status = 'open'", [projectId]))!.n;
+}
+
+export interface Evidence {
+  personaId: string;
+  quote: string;
+  messageId?: string;
+  panelRoundId?: string;
+}
+
+export async function addActionPoint(projectId: string, p: { title: string; detail: string; category: string; impact: number }, e: Evidence) {
+  const row = await one<{ id: string }>(
+    "INSERT INTO action_points (project_id, title, detail, category, impact) VALUES ($1, $2, $3, $4, $5) RETURNING id::text",
+    [projectId, p.title, p.detail, p.category, p.impact],
+  );
+  await addEvidence(row!.id, e);
+}
+
+/** Backs an existing open point with a new quote; its impact only ever goes up. */
+export async function reinforceActionPoint(projectId: string, id: string, impact: number, e: Evidence): Promise<boolean> {
+  const row = await one<{ id: string }>(
+    `UPDATE action_points SET impact = GREATEST(impact, $3), updated_at = now()
+     WHERE id = $2 AND project_id = $1 AND status = 'open' RETURNING id::text`,
+    [projectId, id, impact],
+  );
+  if (row) await addEvidence(row.id, e);
+  return !!row;
+}
+
+async function addEvidence(pointId: string, e: Evidence) {
+  await query(
+    "INSERT INTO action_point_evidence (action_point_id, persona_id, quote, message_id, panel_round_id) VALUES ($1, $2, $3, $4, $5)",
+    [pointId, e.personaId, e.quote, e.messageId ?? null, e.panelRoundId ?? null],
+  );
+}
+
+export async function setActionPointStatus(projectId: string, id: string, status: ActionPointStatus) {
+  if (!isUuid(projectId) || !/^\d+$/.test(id)) return;
+  await query("UPDATE action_points SET status = $3, updated_at = now() WHERE id = $2 AND project_id = $1", [projectId, id, status]);
 }

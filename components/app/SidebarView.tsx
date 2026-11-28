@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ds/Icon";
+import { Logo } from "@/components/ds/Logo";
 import { PersonaAvatar, tintFor } from "@/components/ds/PersonaAvatar";
 import { ProjectTile } from "@/components/ds/ProjectTile";
 
@@ -14,10 +15,11 @@ interface ProjectItem {
   meta: string;
 }
 
-export function SidebarView({ projects, current, panelCount, recent }: {
+export function SidebarView({ projects, current, panelCount, actionCount, recent }: {
   projects: ProjectItem[];
   current?: ProjectItem;
   panelCount: number;
+  actionCount: number;
   recent: { id: string; name: string; src?: string }[];
 }) {
   const pathname = usePathname();
@@ -29,11 +31,12 @@ export function SidebarView({ projects, current, panelCount, recent }: {
         { href: base + "/personas", label: "Personas", icon: "users" },
         { href: base + "/interviews", label: "Interviews", icon: "message-circle" },
         { href: base + "/panel", label: "Panel", icon: "messages-square", count: panelCount },
+        { href: base + "/actions", label: "Action points", icon: "list-checks", count: actionCount },
       ]
     : [];
   return (
     <aside className="sidebar">
-      <Link href="/" style={{ padding: "4px 10px", font: "800 26px/1 var(--font-sans)", letterSpacing: "-0.04em", color: "var(--ink-1)", textDecoration: "none" }}>mimes</Link>
+      <Link href="/" style={{ display: "flex", padding: "4px 10px", textDecoration: "none" }}><Logo /></Link>
       <ProjectSwitcher projects={projects} current={current} />
       {nav.length > 0 && (
         <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
