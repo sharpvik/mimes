@@ -67,6 +67,8 @@ All endpoints are `POST`. All require `Content-Type: application/json` and `Auth
 | `/api/projects/analyze` | Summary, problem statement, solution, mechanism |
 | `/api/personas/analyze-segments` | Segments + preview personas + full personas |
 | `/api/avatar/chat` | One in-character reply from a persona |
+| `/api/problem-severity/analyze` | Problem severity scores from the model alone |
+| `/api/problem-severity/enhance` | Severity scores grounded in crawled community evidence, plus sources |
 
 ### 2.1 `POST /api/projects/analyze`
 
@@ -229,6 +231,109 @@ Returns one in-character reply from a persona, grounded in the supplied project 
 | `500` | Model call failed |
 | `503` | AI client unavailable |
 
+### 2.4 `POST /api/problem-severity/analyze`
+
+Scores how severe a problem is, using the language model only — no external research.
+
+**Request fields**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `problem` | string | yes | The problem statement. Empty after trimming returns `400` |
+| `solution` | string | no | Included in the prompt as context |
+| `projectName` | string | no | Defaults to `the project` |
+
+**Response** — `200`
+
+| Field | Type | Notes |
+|---|---|---|
+| `success` | boolean | `true` |
+| `data.urgency_score` | number | 0–10, one decimal, clamped server-side |
+| `data.intensity_score` | number | 0–10, one decimal, clamped server-side |
+| `data.frequency_score` | number | 0–10, one decimal, clamped server-side |
+| `data.urgency_justification` | string | 1–2 sentences |
+| `data.intensity_justification` | string | 1–2 sentences |
+| `data.frequency_justification` | string | 1–2 sentences |
+| `data.overall_score` | number | 0–100, **recomputed server-side** as `(urgency + intensity + frequency) / 3 × 10` |
+| `data.severity_classification` | string | `critical` (≥70), `moderate` (40–69), `minor` (<40) — **derived from `overall_score`**, not from the model |
+| `data.complaint_themes` | object[] | Items: `theme`, `description`, `quote` (a first-person quote). Always an array, may be empty |
+| `data.most_common_workaround` | string | One sentence |
+| `data.economic_signal` | string | One sentence |
+| `data.go_no_go` | string | `go` or `no_go`; coerced to `go` when `overall_score` ≥ 40 |
+| `data.final_verdict` | string | 2–3 sentences |
+
+Do not recompute `overall_score` or `severity_classification` from the dimensional scores in your client — the service already normalises both and its values are authoritative.
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400` | Missing or unparseable body, or `problem` empty |
+| `500` | Model call failed, or the response could not be parsed after repair |
+| `503` | AI model unavailable |
+
+### 2.5 `POST /api/problem-severity/enhance`
+
+Same severity output as 2.4, but scores are grounded in crawled community evidence and the response lists the sources used.
+
+**Request fields**
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `problem` | string | yes | Problem statement driving the search queries |
+| `solution` | string | no | Included in the aggregation prompt |
+| `projectName` | string | no | Defaults to `the project` |
+
+**Response** — `200`
+
+All fields from 2.4, plus:
+
+| Field | Type | Notes |
+|---|---|---|
+| `data.expected_cadence` | string | One sentence: how often the activity occurs, used to interpret `frequency_score` |
+| `data.complaint_themes[].evidence` | object[] | Replaces `quote`. Items: `quote`, `source_url`, `source_platform`. Up to 10 per theme, UGC sources first |
+| `data.sources` | object[] | Crawled pages: `platform`, `title`, `url`, `evidence_count` |
+
+`frequency_score` is relative to the natural cadence of the activity, not to absolute time: 10.0 means it occurs on every engagement, 5.0 about half the time, 1.0 is a rare anomaly.
+
+**Errors**
+
+| Status | Cause |
+|---|---|
+| `400` | Missing or unparseable body, or `problem` empty |
+| `404` | No community evidence found for the problem — no sources survived crawling and deduplication |
+| `502` | The crawler returned an HTTP error |
+| `503` | `EXA_API_KEY` is not configured on the service, or the AI model is unavailable |
+| `504` | Crawler request timed out (30 s per search) |
+| `500` | Evidence aggregation failed, or the model response could not be parsed |
+
+#### 2.5.1 Crawler configuration
+
+The crawl stage is fixed configuration inside the service — it is not driven by request parameters.
+
+| Setting | Value |
+|---|---|
+|---|---|
+| Provider | Exa.ai neural search (`https://api.exa.ai/search`) |
+| Credential | `EXA_API_KEY` environment variable on the service; absent → `503` |
+| Queries per call | 3, executed in parallel (3 workers) |
+| Query framings | Frustration language · negative reviews and complaints · manual workarounds |
+| Result limit per query | 12 |
+| Search type | `auto` |
+| Domain scope | Allowlist via `includeDomains` — see domain list below |
+| Highlight extraction | Up to 2000 characters per page, queried with the problem statement |
+| Request timeout | 30 s per query |
+| Deduplication | By URL, then capped at 3 results per registrable domain |
+| Final corpus | At most 12 pages, priority domains first |
+| Evidence ordering | UGC and forum sources before blogs and research content |
+| Evidence per theme | Up to 10 quotes |
+
+**Domain allowlist** (18 domains): `reddit.com`, `quora.com`, `news.ycombinator.com`, `stackexchange.com`, `stackoverflow.com`, `indiehackers.com`, `dev.to`, `twitter.com`, `x.com`, `trustpilot.com`, `g2.com`, `capterra.com`, `getapp.com`, `softwareadvice.com`, `glassdoor.com`, `appsumo.com`, `producthunt.com`, `github.com`
+
+**Deduplication priority order** (earlier domains win the per-domain cap first): `reddit.com`, `news.ycombinator.com`, `stackoverflow.com`, `stackexchange.com`, `g2.com`, `capterra.com`, `trustpilot.com`, `getapp.com`, `softwareadvice.com`, `indiehackers.com`, `dev.to`, `github.com`; all other domains follow.
+
+**Platform labels** returned in `sources[].platform`: Reddit, Quora, Trustpilot, Hacker News, Product Hunt, X (Twitter), G2, Capterra, Stack Exchange, Stack Overflow, Indie Hackers, DEV Community, Glassdoor, LinkedIn, GitHub, GetApp, Software Advice, AppSumo. Domains outside both lists are labelled `Web`.
+
 ---
 
 ## 3. Response Envelopes
@@ -238,6 +343,8 @@ Returns one in-character reply from a persona, grounded in the supplied project 
 | `/api/projects/analyze` | `{ success: true, data: {...} }` | `{ success: false, error: string }` |
 | `/api/personas/analyze-segments` | `{ success: true, data: {...} }` | `{ success: false, error: string }` |
 | `/api/avatar/chat` | `{ success: true, response: string }` | `{ success: false, error: string }` |
+| `/api/problem-severity/analyze` | `{ success: true, data: {...} }` | `{ success: false, error: string }` |
+| `/api/problem-severity/enhance` | `{ success: true, data: {...} }` | `{ success: false, error: string }` |
 
 ---
 
@@ -248,6 +355,10 @@ Returns one in-character reply from a persona, grounded in the supplied project 
 | `/api/projects/analyze` | 5–20 s | 90 s |
 | `/api/personas/analyze-segments` | 20 s – 3 min | 300 s, executed as a background job |
 | `/api/avatar/chat` | 2–8 s | 30 s |
+| `/api/problem-severity/analyze` | 5–20 s | 90 s |
+| `/api/problem-severity/enhance` | 20–60 s | 120 s |
+
+- **Enhancement needs external research.** `/api/problem-severity/enhance` calls a third-party search API before inference. It fails with `504` when that call exceeds 30 s and with `404` when no community evidence is found, so treat `404` as “retry with a more specific problem statement”, not as a bug.
 
 - **No persistence.** The service stores no projects, personas, segments, or conversations. Persist every response yourself, and retain `segment.persona_name` so later calls can reuse it via `segment_overrides` or `existing_personas`.
 - **No idempotency.** Repeating a request generates new content; a retried persona request produces different personas.
