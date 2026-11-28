@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    // Room for one image attached to a message (lib/attachments.ts caps it at 4 MB) plus the form overhead.
-    serverActions: { bodySizeLimit: "5mb" },
+    // Room for one image attached to a message (MAX_IMAGE_BYTES in lib/limits.ts, 5 MB) plus the form overhead.
+    serverActions: { bodySizeLimit: "6mb" },
   },
   turbopack: {
     rules: {

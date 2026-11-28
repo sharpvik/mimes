@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type OpenAI from "openai";
 import * as data from "./data";
 import { sniffImage } from "./images";
+import { MAX_IMAGE_BYTES, MAX_IMAGE_MB } from "./limits";
 import { deleteFile, getFile, putFile } from "./storage";
 
 // Images the founder shows personas: designs, mockups, packaging, pages. The
@@ -11,14 +12,13 @@ import { deleteFile, getFile, putFile } from "./storage";
 // as it's picked and claimed by the message or panel question it's sent with.
 // Personas see them as data URLs, so nothing about them is stored at OpenAI.
 
-export const MAX_IMAGES = 4;
-const MAX_BYTES = 4 * 1024 * 1024;
+export { MAX_IMAGES } from "./limits";
 const MAX_SIDE = 4096;
 
 export async function saveAttachment(projectId: string, form: FormData): Promise<{ image?: data.ImageView; error?: string }> {
   const file = form.get("image");
   if (!(file instanceof File) || file.size === 0) return { error: "Pick an image first." };
-  if (file.size > MAX_BYTES) return { error: "That image is over 4 MB. Try a smaller one." };
+  if (file.size > MAX_IMAGE_BYTES) return { error: `That image is over ${MAX_IMAGE_MB} MB. Try a smaller one.` };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const format = sniffImage(bytes);
   if (!format) return { error: "Use a PNG, JPEG or WebP image." };

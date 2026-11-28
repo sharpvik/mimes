@@ -2,6 +2,7 @@
 
 import { uploadImageAction } from "@/app/actions";
 import type { ChatImage } from "@/components/ds/chat";
+import { MAX_IMAGE_BYTES, MAX_IMAGE_MB } from "@/lib/limits";
 
 // The model reads images at up to 2048px on the long side, so anything bigger
 // is scaled down here, and re-encoded as WebP (JPEG where the browser can't),
@@ -38,6 +39,7 @@ async function shrink(file: File) {
 
 /** Uploads one image for a message in this project. Rejects with a message fit to show. */
 export async function uploadImage(projectId: string, file: File): Promise<ChatImage> {
+  if (file.size > MAX_IMAGE_BYTES) throw new Error(`That image is over ${MAX_IMAGE_MB} MB. Try a smaller one.`);
   let shrunk: Awaited<ReturnType<typeof shrink>>;
   try {
     shrunk = await shrink(file);
