@@ -1,0 +1,7 @@
+html, body { margin: 0; background: var(--bg-app); color: var(--text-primary); font-family: var(--font-sans); font-size: var(--text-base); line-height: var(--leading-base); -webkit-font-smoothing: antialiased; }
+a { color: var(--text-link); text-decoration: none; }
+a:hover { color: var(--accent-pressed); text-decoration: underline; text-underline-offset: 3px; }
+::selection { background: var(--blue-100); }
+@keyframes mimes-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .45 } 40% { transform: translateY(-4px); opacity: 1 } }
+@keyframes mimes-rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes mimes-pop { from { opacity: 0; transform: scale(.96) } to { opacity: 1; transform: none } }

@@ -1,0 +1,25 @@
+<!-- @dsCard group="Components" viewport="700x400" name="Forms" subtitle="Input, Textarea, Select, Checkbox, Switch, Chip" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+<script src="../ds-loader.js" data-root="../../"></script>
+<style>body{padding:20px;box-sizing:border-box}</style></head><body><div id="root"></div>
+<script type="text/babel">
+window.MimesReady.then((DS) => {
+const { Icon, Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Chip, Card, Badge, Tabs, Tooltip, ScoreBar, Dialog, Toast, PersonaAvatar, ConfidenceMeter, PersonaCard, SegmentRow, ChatMessage, TypingIndicator, Composer } = DS;
+const L = ({children}) => <div style={{font:"var(--type-meta)",color:"var(--text-tertiary)",marginBottom:8}}>{children}</div>;
+const Row = ({children, gap=10}) => <div style={{display:"flex",gap,alignItems:"center",flexWrap:"wrap"}}>{children}</div>;
+
+function Demo(){ const [s,setS]=React.useState("Pricing"); return <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:18}}>
+<Input label="Project name" placeholder="e.g. Fernway" hint="You can change this later"/>
+<Select label="Region" options={["United States","United Kingdom","Germany","India"]}/>
+<div style={{gridColumn:"1 / -1"}}><Textarea label="What are you building?" rows={2} maxLength={600} defaultValue="A booking tool for small physio clinics that fills last-minute gaps."/></div>
+<Input icon="search" placeholder="Search personas"/>
+<Input label="Budget" defaultValue="abc" error="Use a number, like 2000"/>
+<div style={{display:"flex",flexDirection:"column",gap:10}}><Checkbox label="Maya Okafor" description="Clinic operations lead" defaultChecked/><Checkbox label="Dev Patel"/></div>
+<div style={{display:"flex",flexDirection:"column",gap:12}}><Switch label="Show confidence on cards" defaultChecked/><Row gap={8}>{["Pricing","Concept test","Pain points"].map(c=><Chip key={c} selected={s===c} onClick={()=>setS(c)}>{c}</Chip>)}<Chip icon="plus">Add</Chip></Row></div>
+</div>; }
+ReactDOM.createRoot(document.getElementById("root")).render(<Demo/>);
+});
+</script></body></html>

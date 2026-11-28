@@ -1,0 +1,44 @@
+<!-- @dsCard group="App" viewport="1280x800" name="Mimes web app" subtitle="Project → segments → personas → interview → panel" -->
+<!doctype html><html><head><meta charset="utf-8"><title>Mimes · App</title>
+<link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+<script src="../../components/ds-loader.js" data-root="../../"></script>
+<script src="data.js"></script>
+</head><body><div id="root"></div>
+<script type="text/babel" src="screens/sidebar.jsx"></script>
+<script type="text/babel" src="screens/project-setup.jsx"></script>
+<script type="text/babel" src="screens/segments.jsx"></script>
+<script type="text/babel" src="screens/personas.jsx"></script>
+<script type="text/babel" src="screens/interview.jsx"></script>
+<script type="text/babel" src="screens/panel.jsx"></script>
+<script type="text/babel">
+function App() {
+  const { Toast } = window.MimesDS;
+  const [route, setRoute] = React.useState(localStorage.getItem("mimes-route") || "personas");
+  const [panel, setPanel] = React.useState(["maya", "rosa", "dev"]);
+  const [toast, setToast] = React.useState(null);
+  const go = r => { setRoute(r); localStorage.setItem("mimes-route", r); window.scrollTo(0, 0); };
+  const showToast = t => { setToast(t); setTimeout(() => setToast(null), 3500); };
+  const [view, arg] = route.split(":");
+  const toggle = id => setPanel(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+  return (
+    <div style={{ display: "flex", minHeight: "100vh" }}>
+      <Sidebar route={route} go={go} panelCount={panel.length} />
+      <main style={{ flex: 1, minWidth: 0, padding: "40px 48px" }}>
+        <div style={{ maxWidth: "var(--content-max)", margin: "0 auto" }}>
+          {view === "setup" && <ProjectSetup go={go} toast={showToast} />}
+          {view === "segments" && <Segments go={go} />}
+          {view === "personas" && <PersonaGallery go={go} panel={panel} togglePanel={toggle} />}
+          {view === "profile" && <PersonaProfile id={arg} go={go} />}
+          {view === "interview" && <Interview id={arg || "maya"} go={go} />}
+          {view === "panel" && <Panel ids={panel} go={go} />}
+        </div>
+      </main>
+      {toast && <div style={{ position: "fixed", left: 24, bottom: 24, zIndex: 200 }}><Toast {...toast} onDismiss={() => setToast(null)} /></div>}
+    </div>
+  );
+}
+window.MimesReady.then(() => ReactDOM.createRoot(document.getElementById("root")).render(<App />));
+</script></body></html>

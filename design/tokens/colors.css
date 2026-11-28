@@ -1,0 +1,66 @@
+/* Mimes color tokens. Warm paper neutrals, one blue accent, soft persona tints. */
+:root {
+  /* Warm neutrals (hue ~70) */
+  --paper-0: oklch(0.995 0.003 80);   /* raised surface (cards, inputs) */
+  --paper-1: oklch(0.982 0.007 78);   /* app background */
+  --paper-2: oklch(0.963 0.010 76);   /* sunken / hover fill */
+  --paper-3: oklch(0.935 0.013 74);   /* pressed / track */
+  --line-1: oklch(0.915 0.012 72);    /* hairline border */
+  --line-2: oklch(0.86 0.015 70);     /* strong border */
+  --ink-1: oklch(0.25 0.016 60);      /* primary text */
+  --ink-2: oklch(0.42 0.015 60);      /* secondary text */
+  --ink-3: oklch(0.53 0.013 62);      /* tertiary / meta (AA on paper-1) */
+  --ink-4: oklch(0.70 0.010 65);      /* disabled, placeholders */
+
+  /* Accent: Mimes blue (#3F74D6) */
+  --blue-50: oklch(0.972 0.016 262);
+  --blue-100: oklch(0.935 0.040 262);
+  --blue-200: oklch(0.875 0.072 262);
+  --blue-400: oklch(0.66 0.140 262);
+  --blue-500: oklch(0.57 0.155 262);
+  --blue-600: oklch(0.51 0.150 262);
+  --blue-700: oklch(0.44 0.130 262);
+
+  /* Persona tints: same L/C, varied hue. bg = tint, fg = matching ink */
+  --tint-peach: oklch(0.91 0.050 50);   --tint-peach-ink: oklch(0.45 0.100 45);
+  --tint-butter: oklch(0.93 0.060 92);  --tint-butter-ink: oklch(0.46 0.090 80);
+  --tint-sage: oklch(0.91 0.050 150);   --tint-sage-ink: oklch(0.43 0.080 150);
+  --tint-sky: oklch(0.91 0.050 235);    --tint-sky-ink: oklch(0.44 0.100 245);
+  --tint-lilac: oklch(0.91 0.050 300);  --tint-lilac-ink: oklch(0.45 0.110 300);
+  --tint-rose: oklch(0.91 0.050 10);    --tint-rose-ink: oklch(0.47 0.120 15);
+
+  /* Status */
+  --green-500: oklch(0.60 0.130 152);  --green-50: oklch(0.96 0.030 152);
+  --amber-500: oklch(0.72 0.140 75);   --amber-50: oklch(0.965 0.040 85);
+  --red-500: oklch(0.58 0.170 28);     --red-50: oklch(0.96 0.025 28);
+
+  /* Semantic aliases */
+  --bg-app: var(--paper-1);
+  --bg-sunken: var(--paper-2);
+  --surface-card: var(--paper-0);
+  --surface-hover: var(--paper-2);
+  --surface-pressed: var(--paper-3);
+  --surface-inverse: var(--ink-1);
+  --border-subtle: var(--line-1);
+  --border-strong: var(--line-2);
+  --text-primary: var(--ink-1);
+  --text-secondary: var(--ink-2);
+  --text-tertiary: var(--ink-3);
+  --text-disabled: var(--ink-4);
+  --text-on-accent: oklch(0.99 0.004 262);
+  --text-link: var(--blue-600);
+  --accent: var(--blue-500);
+  --accent-hover: var(--blue-600);
+  --accent-pressed: var(--blue-700);
+  --accent-soft: var(--blue-50);
+  --accent-soft-2: var(--blue-100);
+  --focus-ring: var(--blue-200);
+  --success: var(--green-500); --success-soft: var(--green-50);
+  --warning: var(--amber-500); --warning-soft: var(--amber-50);
+  --danger: var(--red-500);    --danger-soft: var(--red-50);
+
+  /* Segment types (from API: Consumer / Business / Supplier) */
+  --segment-consumer: var(--tint-peach);  --segment-consumer-ink: var(--tint-peach-ink);
+  --segment-business: var(--tint-sky);    --segment-business-ink: var(--tint-sky-ink);
+  --segment-supplier: var(--tint-sage);   --segment-supplier-ink: var(--tint-sage-ink);
+}

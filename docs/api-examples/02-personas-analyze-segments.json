@@ -1,0 +1,17 @@
+{
+  "endpoint": "POST /api/personas/analyze-segments",
+  "sent_at": "2026-11-28T08:50:28.846Z",
+  "status": 500,
+  "duration_s": 0.2,
+  "request": {
+    "business_idea": "A subscription app that matches adult children with vetted, background-checked in-home caregivers for their aging parents. Families book recurring shifts, caregivers log visit notes, medications and mood after each visit, and the whole family gets a shared timeline and alerts. Revenue is a monthly membership plus a 15% booking fee on caregiver hours.",
+    "project_name": "Kinfolk Care",
+    "region": "Austin, Texas, United States",
+    "subscription_tier": "pro",
+    "max_full_personas": 1
+  },
+  "response": {
+    "error": "Multi-segment workflow failed: name 'get_provider_mode' is not defined",
+    "success": false
+  }
+}

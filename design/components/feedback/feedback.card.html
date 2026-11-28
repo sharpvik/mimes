@@ -1,0 +1,25 @@
+<!-- @dsCard group="Components" viewport="700x330" name="Feedback" subtitle="Dialog, Toast" -->
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../../styles.css">
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+<script src="../ds-loader.js" data-root="../../"></script>
+<style>body{padding:20px;box-sizing:border-box}</style></head><body><div id="root"></div>
+<script type="text/babel">
+window.MimesReady.then((DS) => {
+const { Icon, Button, IconButton, Input, Textarea, Select, Checkbox, Switch, Chip, Card, Badge, Tabs, Tooltip, ScoreBar, Dialog, Toast, PersonaAvatar, ConfidenceMeter, PersonaCard, SegmentRow, ChatMessage, TypingIndicator, Composer } = DS;
+const L = ({children}) => <div style={{font:"var(--type-meta)",color:"var(--text-tertiary)",marginBottom:8}}>{children}</div>;
+const Row = ({children, gap=10}) => <div style={{display:"flex",gap,alignItems:"center",flexWrap:"wrap"}}>{children}</div>;
+
+function Demo(){ return <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,alignItems:"start"}}>
+<div style={{background:"var(--surface-card)",borderRadius:"var(--radius-xl)",boxShadow:"var(--shadow-3)",padding:24,display:"flex",flexDirection:"column",gap:16}}>
+<div style={{display:"flex",gap:12}}><div style={{flex:1}}><div style={{font:"var(--type-h3)"}}>Regenerate personas?</div><div style={{font:"var(--type-body-sm)",color:"var(--text-secondary)",marginTop:6}}>You'll get fresh personas for this segment. Past interviews stay saved.</div></div><IconButton icon="x" label="Close" size="sm"/></div>
+<div style={{display:"flex",justifyContent:"flex-end",gap:8}}><Button variant="ghost" size="sm">Cancel</Button><Button size="sm" icon="refresh-cw">Regenerate</Button></div></div>
+<div style={{display:"flex",flexDirection:"column",gap:10}}>
+<Toast tone="success" title="3 personas are ready" message="Say hi to Maya, Dev and Rosa." action={{label:"Meet them"}}/>
+<Toast tone="loading" title="Finding your segments…" message="This usually takes a minute or two."/>
+<Toast tone="danger" title="Couldn't reach Maya" message="Try sending that again." onDismiss={()=>{}}/>
+</div></div>; }
+ReactDOM.createRoot(document.getElementById("root")).render(<Demo/>);
+});
+</script></body></html>
