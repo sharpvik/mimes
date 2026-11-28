@@ -4,19 +4,23 @@ import * as data from "@/lib/data";
 import { logoUrl } from "@/lib/logos";
 import { personaView } from "@/lib/persona";
 import { stageLabel } from "@/lib/stages";
+import { MobileBar, SidebarProvider } from "./sidebar-state";
 import { SidebarView } from "./SidebarView";
 
-/** Sidebar plus content column. `projectId` may be a promise (route params). */
+/** Sidebar plus content column; on a phone the sidebar is a drawer behind the bar's button. `projectId` may be a promise (route params). */
 export function Shell({ projectId, children }: { projectId?: Promise<string>; children: ReactNode }) {
   return (
-    <div className="shell">
-      <Suspense fallback={<aside className="sidebar" />}>
-        <Sidebar projectId={projectId} />
-      </Suspense>
-      <main className="shell-main">
-        <div className="shell-content">{children}</div>
-      </main>
-    </div>
+    <SidebarProvider>
+      <div className="shell">
+        <Suspense fallback={<aside className="sidebar" />}>
+          <Sidebar projectId={projectId} />
+        </Suspense>
+        <main className="shell-main">
+          <MobileBar />
+          <div className="shell-content">{children}</div>
+        </main>
+      </div>
+    </SidebarProvider>
   );
 }
 

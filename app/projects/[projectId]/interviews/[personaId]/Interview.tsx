@@ -73,7 +73,7 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
   };
 
   return (
-    <div style={{ height: "calc(100dvh - 80px)", display: "flex", flexDirection: "column", maxWidth: 820, margin: "0 auto" }}>
+    <div style={{ height: "calc(100dvh - var(--shell-chrome))", display: "flex", flexDirection: "column", maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 18, borderBottom: "1px solid var(--border-subtle)" }}>
         <PersonaAvatar name={p.name} src={p.portraitUrl} size={48} status={typing ? "typing" : "online"} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>

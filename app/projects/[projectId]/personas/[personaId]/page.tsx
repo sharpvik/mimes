@@ -61,7 +61,7 @@ async function Profile({ params }: Pick<PageProps<"/projects/[projectId]/persona
             <p style={{ margin: "6px 0 0", font: "400 16px/24px var(--font-sans)", color: "var(--text-primary)", textWrap: "pretty", maxWidth: 620 }}>{row.segment.driving_motivation}</p>
           )}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "flex-end" }}>
+        <div className="persona-hero-actions" style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "flex-end" }}>
           {v.confidence != null && <ConfidenceMeter value={v.confidence} />}
           <Link href={`${base}/interviews/${row.id}`} style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 48, padding: "0 24px", borderRadius: 999, background: "var(--accent)", color: "var(--text-on-accent)", font: "600 15px/1 var(--font-sans)", textDecoration: "none", boxShadow: "var(--shadow-1)" }}>
             <Icon name="message-circle" size={18} />
