@@ -7,22 +7,66 @@ on:
 permissions:
   contents: read
 
+# One release at a time; a newer push waits rather than racing the older one,
+# so migrations and deploys never interleave.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  GAGARIN_TOKEN: ${{ secrets.GAGARIN_TOKEN }}
+  GAGARIN_INSTALL_VERSION: v0.68.0
+  PROJECT: mimes
+
 jobs:
-  deploy:
+  changes:
     runs-on: ubuntu-latest
-    # One deploy at a time; a newer push waits rather than racing the older one.
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    env:
-      GAGARIN_TOKEN: ${{ secrets.GAGARIN_TOKEN }}
-      PROJECT: mimes
+    outputs:
+      migrations: ${{ steps.filter.outputs.migrations }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Compares against the commit main pointed at before this push, so a
+      # push of several commits counts all of them.
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            migrations:
+              - 'migrations/**'
+
+  migrate:
+    needs: changes
+    if: needs.changes.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: install gg
-        env:
-          GAGARIN_INSTALL_VERSION: v0.68.0
+        run: |
+          curl -fsSL https://gagarin.cloud/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: log docker in to the gagarin registry
+        run: gg registry login
+
+      - name: build the migration image
+        run: gg build "$PROJECT/migrate:${{ github.sha }}" --context ./migrations --push
+
+      # gg run waits for the job and exits with its code, so a failed
+      # migration fails this step and the deploy below never starts.
+      - name: migrate postgres
+        run: gg run "$PROJECT/migrate" "migrate:${{ github.sha }}" --deps db --timeout 10m
+
+  deploy:
+    needs: migrate
+    # Run after a successful migration, or when there was nothing to migrate.
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install gg
         run: |
           curl -fsSL https://gagarin.cloud/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"

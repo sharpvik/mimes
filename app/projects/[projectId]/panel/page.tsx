@@ -41,7 +41,7 @@ async function Load({ params }: Pick<PageProps<"/projects/[projectId]/panel">, "
     <Panel
       projectId={p.id}
       members={members}
-      people={Object.fromEntries([...views].map(([id, v]) => [id, { name: v.name, occupation: v.occupation }]))}
+      people={Object.fromEntries([...views].map(([id, v]) => [id, { name: v.name, occupation: v.occupation, portraitUrl: v.portraitUrl }]))}
       initial={rounds}
     />
   );

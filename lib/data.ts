@@ -23,6 +23,7 @@ export interface ProjectRow {
   segments_error: string | null;
   segments_started_at: Date | null;
   panel_persona_ids: string[];
+  logo_key: string | null;
   created_at: Date;
 }
 
@@ -40,6 +41,10 @@ export interface PersonaRow {
   full_status: RunStatus;
   full_error: string | null;
   full_started_at: Date | null;
+  portrait_key: string | null;
+  portrait_status: RunStatus;
+  portrait_error: string | null;
+  portrait_started_at: Date | null;
 }
 
 export interface ProjectInput {
@@ -68,15 +73,16 @@ function project(row: ProjectRow | undefined): ProjectRow | undefined {
 
 function persona(row: PersonaRow | undefined): PersonaRow | undefined {
   if (!row) return undefined;
-  const run = settle({ status: row.full_status, startedAt: row.full_started_at, error: row.full_error });
-  return { ...row, full_status: run.status, full_error: run.error };
+  const full = settle({ status: row.full_status, startedAt: row.full_started_at, error: row.full_error });
+  const portrait = settle({ status: row.portrait_status, startedAt: row.portrait_started_at, error: row.portrait_error });
+  return { ...row, full_status: full.status, full_error: full.error, portrait_status: portrait.status, portrait_error: portrait.error };
 }
 
 // Projects
 
 export async function listProjects() {
-  return query<Pick<ProjectRow, "id" | "name" | "region" | "development_stage">>(
-    "SELECT id, name, region, development_stage FROM projects ORDER BY updated_at DESC",
+  return query<Pick<ProjectRow, "id" | "name" | "region" | "development_stage" | "logo_key">>(
+    "SELECT id, name, region, development_stage, logo_key FROM projects ORDER BY updated_at DESC",
   );
 }
 
@@ -100,6 +106,22 @@ export async function updateProjectInput(id: string, input: ProjectInput) {
        test_focus = $6, updated_at = now() WHERE id = $1`,
     [id, input.name, input.business_idea, input.region, input.development_stage, input.test_focus],
   );
+}
+
+/** Sets or clears the logo; returns the key it replaced, if any. */
+export async function setProjectLogo(id: string, key: string | null): Promise<string | undefined> {
+  if (!isUuid(id)) return undefined;
+  const row = await one<{ old: string | null }>(
+    `UPDATE projects p SET logo_key = $2 FROM (SELECT logo_key AS old FROM projects WHERE id = $1) o
+     WHERE p.id = $1 RETURNING o.old`,
+    [id, key],
+  );
+  return row?.old ?? undefined;
+}
+
+export async function getLogoKey(id: string) {
+  if (!isUuid(id)) return undefined;
+  return (await one<{ logo_key: string | null }>("SELECT logo_key FROM projects WHERE id = $1", [id]))?.logo_key ?? undefined;
 }
 
 export async function saveAnalysis(id: string, result: { analysis: ProjectAnalysis } | { error: string }, ms: number) {
@@ -193,6 +215,34 @@ export async function saveFullProfile(personaId: string, profile: Persona) {
 
 export async function failFullRun(personaId: string, error: string) {
   await query("UPDATE personas SET full_status = 'failed', full_error = $2 WHERE id = $1", [personaId, error]);
+}
+
+// Portraits
+
+/** Marks portraits as started; returns the ids that were not already running. */
+export async function startPortraitRuns(projectId: string, personaIds: string[]): Promise<string[]> {
+  if (!isUuid(projectId) || !personaIds.length) return [];
+  const rows = await query<{ id: string }>(
+    `UPDATE personas SET portrait_status = 'running', portrait_error = NULL, portrait_started_at = now()
+     WHERE project_id = $1 AND id = ANY($2::uuid[])
+       AND (portrait_status <> 'running' OR portrait_started_at < now() - interval '6 minutes')
+     RETURNING id`,
+    [projectId, personaIds.filter(isUuid)],
+  );
+  return rows.map((r) => r.id);
+}
+
+export async function savePortrait(personaId: string, key: string) {
+  await query("UPDATE personas SET portrait_key = $2, portrait_status = 'ready', portrait_error = NULL WHERE id = $1", [personaId, key]);
+}
+
+export async function failPortrait(personaId: string, error: string) {
+  await query("UPDATE personas SET portrait_status = 'failed', portrait_error = $2 WHERE id = $1", [personaId, error]);
+}
+
+export async function getPortraitKey(personaId: string) {
+  if (!isUuid(personaId)) return undefined;
+  return (await one<{ portrait_key: string | null }>("SELECT portrait_key FROM personas WHERE id = $1", [personaId]))?.portrait_key ?? undefined;
 }
 
 // Interviews

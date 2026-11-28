@@ -5,10 +5,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ds/Icon";
 import { PersonaAvatar, tintFor } from "@/components/ds/PersonaAvatar";
+import { ProjectTile } from "@/components/ds/ProjectTile";
 
 interface ProjectItem {
   id: string;
   name: string;
+  logo?: string;
   meta: string;
 }
 
@@ -16,7 +18,7 @@ export function SidebarView({ projects, current, panelCount, recent }: {
   projects: ProjectItem[];
   current?: ProjectItem;
   panelCount: number;
-  recent: { id: string; name: string }[];
+  recent: { id: string; name: string; src?: string }[];
 }) {
   const pathname = usePathname();
   const base = current ? `/projects/${current.id}` : null;
@@ -47,7 +49,7 @@ export function SidebarView({ projects, current, panelCount, recent }: {
           {recent.map((p) => (
             <Link key={p.id} href={`${base}/interviews/${p.id}`} className="sidebar-link"
               style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 12px", borderRadius: 12, textDecoration: "none", font: "500 13px/18px var(--font-sans)", color: "var(--text-secondary)" }}>
-              <PersonaAvatar name={p.name} tint={tintFor(p.name)} size={24} />
+              <PersonaAvatar name={p.name} src={p.src} tint={tintFor(p.name)} size={24} />
               {p.name}
             </Link>
           ))}
@@ -89,16 +91,11 @@ function ProjectSwitcher({ projects, current }: { projects: ProjectItem[]; curre
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const tile = (name: string) => (
-    <span style={{ width: 28, height: 28, borderRadius: 9, background: "var(--tint-" + tintFor(name) + ")", color: "var(--tint-" + tintFor(name) + "-ink)", display: "inline-flex", alignItems: "center", justifyContent: "center", font: "700 13px/1 var(--font-sans)", flexShrink: 0 }}>
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
   return (
     <div ref={ref} style={{ position: "relative" }}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
         style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 14, border: "1px solid var(--border-subtle)", background: "var(--surface-card)", boxShadow: "var(--shadow-1)", cursor: "pointer", textAlign: "left" }}>
-        {current ? tile(current.name) : <Icon name="folder" size={18} color="var(--text-tertiary)" />}
+        {current ? <ProjectTile name={current.name} src={current.logo} /> : <Icon name="folder" size={18} color="var(--text-tertiary)" />}
         <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
           <span style={{ font: "var(--type-label)", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current?.name ?? "Pick a project"}</span>
           {current && <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current.meta}</span>}
@@ -110,7 +107,7 @@ function ProjectSwitcher({ projects, current }: { projects: ProjectItem[]; curre
           {projects.map((p) => (
             <Link key={p.id} role="menuitem" href={`/projects/${p.id}`} className="sidebar-link" onClick={() => setOpen(false)}
               style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, textDecoration: "none", background: p.id === current?.id ? "var(--paper-2)" : undefined }}>
-              {tile(p.name)}
+              <ProjectTile name={p.name} src={p.logo} />
               <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                 <span style={{ font: "var(--type-label)", color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
                 <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>{p.meta}</span>

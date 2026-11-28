@@ -15,6 +15,7 @@ interface Row {
   description?: string;
   segmentType: string;
   personaName: string;
+  personaSrc?: string;
   businessFit?: number;
   accessibility?: number;
   size: string;
@@ -38,7 +39,7 @@ export function SegmentList({ projectId, rows }: { projectId: string; rows: Row[
           <span>#</span><span>Segment</span><span>Business fit</span><span>Ease of reach</span><span style={{ textAlign: "right" }}>Size</span><span />
         </div>
         {shown.map((r) => (
-          <SegmentRow key={r.personaId} rank={r.rank} name={r.name} description={r.description} segmentType={r.segmentType} personaName={r.personaName}
+          <SegmentRow key={r.personaId} rank={r.rank} name={r.name} description={r.description} segmentType={r.segmentType} personaName={r.personaName} personaSrc={r.personaSrc}
             businessFit={r.businessFit} accessibility={r.accessibility} estimatedSize={r.size}
             onClick={() => router.push(`/projects/${projectId}/personas/${r.personaId}`)} />
         ))}

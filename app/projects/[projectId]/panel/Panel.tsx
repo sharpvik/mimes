@@ -13,7 +13,7 @@ import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import type { PanelRound } from "@/lib/data";
 import type { PersonaView } from "@/lib/persona";
 
-type Person = { name: string; occupation?: string };
+type Person = { name: string; occupation?: string; portraitUrl?: string };
 
 export function Panel({ projectId, members, people, initial }: {
   projectId: string;
@@ -53,7 +53,7 @@ export function Panel({ projectId, members, people, initial }: {
       <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
         {members.map((p) => (
           <Chip key={p.id} size="sm" onClick={() => router.push(`/projects/${projectId}/personas/${p.id}`)}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><PersonaAvatar name={p.name} size={18} />{p.name}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><PersonaAvatar name={p.name} src={p.portraitUrl} size={18} />{p.name}</span>
           </Chip>
         ))}
       </div>
@@ -72,7 +72,7 @@ export function Panel({ projectId, members, people, initial }: {
                 return (
                   <Card key={id} padding={18} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      <PersonaAvatar name={who.name} size={32} />
+                      <PersonaAvatar name={who.name} src={who.portraitUrl} size={32} />
                       <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
                         <span style={{ font: "var(--type-label)" }}>{who.name}</span>
                         {who.occupation && <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>{who.occupation}</span>}

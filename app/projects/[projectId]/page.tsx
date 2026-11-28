@@ -6,11 +6,13 @@ import { Suspense } from "react";
 import { findSegmentsAction, reanalyzeProjectAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
 import { PageHeader, PageSkeleton } from "@/components/app/PageHeader";
+import { ProjectLogo } from "@/components/app/LogoPicker";
 import { ProjectForm } from "@/components/app/ProjectForm";
 import { Badge } from "@/components/ds/Badge";
 import { Card } from "@/components/ds/Card";
 import { Icon } from "@/components/ds/Icon";
 import * as data from "@/lib/data";
+import { logoUrl } from "@/lib/logos";
 
 export const metadata: Metadata = { title: "Project" };
 
@@ -30,7 +32,9 @@ async function Project({ params }: Pick<PageProps<"/projects/[projectId]">, "par
   const a = p.analysis;
   return (
     <div>
-      <PageHeader eyebrow="Project" title={p.name} sub="Here's your idea and how we read it. Change anything on the left and run it again if we got it wrong." />
+      <PageHeader eyebrow="Project"
+        title={<span style={{ display: "flex", alignItems: "center", gap: 16 }}><ProjectLogo projectId={p.id} name={p.name} src={logoUrl(p)} />{p.name}</span>}
+        sub="Here's your idea and how we read it. Change anything on the left and run it again if we got it wrong." />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 24, alignItems: "start" }}>
         <ProjectForm action={reanalyzeProjectAction.bind(null, p.id)} submitLabel="Analyze again" initial={p} />
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

@@ -1,6 +1,7 @@
 import "server-only";
 import * as data from "./data";
 import { analyzeSegments, EngineError } from "./engine";
+import { portraitsEnabled, runPortraits } from "./portraits";
 
 // The two slow engine calls (20s – 3min). Callers start them with after(), so
 // they finish after the response; the page polls the status columns meanwhile.
@@ -23,6 +24,12 @@ export async function runSegments(projectId: string) {
   } catch (e) {
     console.error("segments run failed", projectId, e);
     await data.failSegmentsRun(projectId, message(e));
+    return;
+  }
+  // New personas get their portraits straight away.
+  if (portraitsEnabled()) {
+    const ids = (await data.listPersonas(projectId)).map((p) => p.id);
+    await runPortraits(projectId, await data.startPortraitRuns(projectId, ids));
   }
 }
 

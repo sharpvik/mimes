@@ -1,0 +1,78 @@
+name: ci
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same PR makes the older run moot.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      # Also typechecks, and prerenders every route without a database.
+      - run: npm run build
+
+      # When there are tests, run them here:
+      # - run: npm test
+
+  images:
+    name: docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: web
+        run: docker build -t mimes-web:ci .
+
+      - name: migrate
+        run: docker build -t mimes-migrate:ci migrations
+
+  migrations:
+    name: migrations apply and roll back
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: mimes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_URL: postgres://postgres:ci@localhost:5432/mimes?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: docker build -t mimes-migrate:ci migrations
+
+      # Every migration applies from scratch, the newest one rolls back, and
+      # it applies again: the same image CI runs against production.
+      - name: up
+        run: docker run --rm --network host -e DB_URL mimes-migrate:ci up
+      - name: rollback
+        run: docker run --rm --network host -e DB_URL mimes-migrate:ci rollback
+      - name: up again
+        run: docker run --rm --network host -e DB_URL mimes-migrate:ci up

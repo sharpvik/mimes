@@ -11,7 +11,7 @@ export default function NewProjectPage() {
     <Shell>
       <PageHeader eyebrow="New project" title="What are you building?" sub="Describe the idea in a few sentences. We'll sum it up, then find the customer segments worth talking to." />
       <div style={{ maxWidth: 560 }}>
-        <ProjectForm action={createProjectAction} submitLabel="Analyze idea" />
+        <ProjectForm withLogo action={createProjectAction} submitLabel="Analyze idea" />
       </div>
     </Shell>
   );

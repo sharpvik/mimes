@@ -6,12 +6,14 @@ import { after } from "next/server";
 import * as data from "@/lib/data";
 import { analyzeProject, chat, EngineError } from "@/lib/engine";
 import type { ChatTurn } from "@/lib/engine-types";
+import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
 import { chatPersona, chatProject, otherPersonas } from "@/lib/persona";
+import { portraitsEnabled, runPortraits } from "@/lib/portraits";
 import { runFullProfile, runSegments } from "@/lib/runs";
 
 export type FormState = {
   error?: string;
-  fields?: Partial<Record<keyof data.ProjectInput, string>>;
+  fields?: Partial<Record<keyof data.ProjectInput | "logo", string>>;
   /** What was submitted, so the form can show it again after a rejected submit. */
   values?: data.ProjectInput;
 };
@@ -56,8 +58,10 @@ async function analyze(projectId: string, input: data.ProjectInput) {
 export async function createProjectAction(_: FormState, form: FormData): Promise<FormState> {
   const { input, state } = readProjectForm(form);
   if (!input) return state!;
+  const logo = await readLogo(form);
+  if (logo.error) return { fields: { logo: logo.error }, values: input };
   const id = await data.createProject(input);
-  await analyze(id, input);
+  await Promise.all([saveLogo(id, logo), analyze(id, input)]);
   redirect(`/projects/${id}`);
 }
 
@@ -71,6 +75,20 @@ export async function reanalyzeProjectAction(projectId: string, _: FormState, fo
   return {};
 }
 
+export async function uploadLogoAction(projectId: string, form: FormData): Promise<{ error?: string }> {
+  if (!(await data.getProject(projectId))) return { error: "That project no longer exists." };
+  const logo = await readLogo(form);
+  if (logo.error) return { error: logo.error };
+  await saveLogo(projectId, logo);
+  refresh();
+  return {};
+}
+
+export async function removeLogoAction(projectId: string) {
+  await removeLogo(projectId);
+  refresh();
+}
+
 export async function findSegmentsAction(projectId: string) {
   if (await data.startSegmentsRun(projectId)) after(() => runSegments(projectId));
   redirect(`/projects/${projectId}/segments`);
@@ -79,6 +97,18 @@ export async function findSegmentsAction(projectId: string) {
 export async function writeFullProfileAction(projectId: string, personaId: string) {
   if (!(await data.getPersona(projectId, personaId))) return;
   if (await data.startFullRun(personaId)) after(() => runFullProfile(projectId, personaId));
+  refresh();
+}
+
+/** Paints a portrait for one persona, or for every persona still without one. */
+export async function generatePortraitsAction(projectId: string, personaId?: string) {
+  if (!portraitsEnabled()) return;
+  const personas = await data.listPersonas(projectId);
+  const wanted = personaId
+    ? personas.filter((p) => p.id === personaId)
+    : personas.filter((p) => !p.portrait_key && p.portrait_status !== "running");
+  const ids = await data.startPortraitRuns(projectId, wanted.map((p) => p.id));
+  if (ids.length) after(() => runPortraits(projectId, ids));
   refresh();
 }
 

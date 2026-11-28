@@ -3,7 +3,7 @@
 // shape, so the segment/persona/panel screens can be seen while the engine's
 // /api/personas/analyze-segments is failing. Chats still call the real engine.
 //
-// Run the app once first (it creates the schema), then:
+// Apply the migrations first (npm run db:migrate), then:
 //   node --env-file=.env.local scripts/seed-demo.mjs
 import pg from "pg";
 

@@ -41,7 +41,7 @@ async function Interviews({ params }: Pick<PageProps<"/projects/[projectId]/inte
           {talked.length > 0 && (
             <Section title="Recent">
               {talked.map((t) => (
-                <Row key={t.persona_id} href={`${base}/interviews/${t.persona_id}`} name={t.v.name}
+                <Row key={t.persona_id} href={`${base}/interviews/${t.persona_id}`} name={t.v.name} src={t.v.portraitUrl}
                   line={(t.last_role === "user" ? "You: " : "") + t.last_content} meta={`${t.count} message${t.count === 1 ? "" : "s"}`} />
               ))}
             </Section>
@@ -49,7 +49,7 @@ async function Interviews({ params }: Pick<PageProps<"/projects/[projectId]/inte
           {notYet.length > 0 && (
             <Section title={talked.length ? "Not interviewed yet" : "Start with anyone"}>
               {notYet.map((v) => (
-                <Row key={v.id} href={`${base}/interviews/${v.id}`} name={v.name} line={[v.occupation, v.location].filter(Boolean).join(" · ")} meta="Say hi" />
+                <Row key={v.id} href={`${base}/interviews/${v.id}`} name={v.name} src={v.portraitUrl} line={[v.occupation, v.location].filter(Boolean).join(" · ")} meta="Say hi" />
               ))}
             </Section>
           )}
@@ -68,10 +68,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function Row({ href, name, line, meta }: { href: string; name: string; line: string; meta: string }) {
+function Row({ href, name, src, line, meta }: { href: string; name: string; src?: string; line: string; meta: string }) {
   return (
     <Link href={href} className="sidebar-link" style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 14px", borderRadius: 14, textDecoration: "none", color: "inherit" }}>
-      <PersonaAvatar name={name} size={40} />
+      <PersonaAvatar name={name} src={src} size={40} />
       <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
         <span style={{ font: "var(--type-label)", color: "var(--text-primary)" }}>{name}</span>
         <span style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{line}</span>

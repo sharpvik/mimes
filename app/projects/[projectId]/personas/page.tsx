@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { generatePortraitsAction } from "@/app/actions";
 import { AutoRefresh } from "@/components/app/AutoRefresh";
 import { Notice, PageSkeleton } from "@/components/app/PageHeader";
 import { TypingDots } from "@/components/ds/chat";
 import { Icon } from "@/components/ds/Icon";
 import * as data from "@/lib/data";
 import { personaView } from "@/lib/persona";
+import { portraitsEnabled } from "@/lib/portraits";
 import { PersonaGallery } from "./PersonaGallery";
 
 export const metadata: Metadata = { title: "Personas" };
@@ -45,5 +47,12 @@ async function Personas({ params }: Pick<PageProps<"/projects/[projectId]/person
       </div>
     );
   }
-  return <PersonaGallery projectId={p.id} personas={personas.map(personaView)} panel={p.panel_persona_ids} />;
+  const painting = personas.some((x) => x.portrait_status === "running");
+  return (
+    <>
+      {painting && <AutoRefresh />}
+      <PersonaGallery projectId={p.id} personas={personas.map(personaView)} panel={p.panel_persona_ids}
+        paint={portraitsEnabled() ? generatePortraitsAction.bind(null, p.id, undefined) : undefined} />
+    </>
+  );
 }

@@ -14,6 +14,9 @@ export interface PersonaView {
   description?: string;
   confidence?: number;
   hasFullProfile: boolean;
+  /** Served by app/api/portraits; the key in the query string busts caches when it changes. */
+  portraitUrl?: string;
+  portraitStatus: PersonaRow["portrait_status"];
 }
 
 function toAge(v: unknown): number | undefined {
@@ -37,6 +40,8 @@ export function personaView(p: PersonaRow): PersonaView {
     description: p.preview?.preview_description || p.segment.driving_motivation || p.segment.description,
     confidence: full?.confidence_score,
     hasFullProfile: !!full,
+    portraitUrl: p.portrait_key ? `/api/portraits/${p.id}?v=${encodeURIComponent(p.portrait_key.split("/").pop()!)}` : undefined,
+    portraitStatus: p.portrait_status,
   };
 }
 

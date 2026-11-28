@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
-import { writeFullProfileAction } from "@/app/actions";
+import { generatePortraitsAction, writeFullProfileAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
 import { AutoRefresh } from "@/components/app/AutoRefresh";
 import { PageSkeleton } from "@/components/app/PageHeader";
@@ -17,6 +17,7 @@ import { ScoreBar } from "@/components/ds/ScoreBar";
 import * as data from "@/lib/data";
 import type { Persona } from "@/lib/engine-types";
 import { asList, formatSize, personaView } from "@/lib/persona";
+import { portraitsEnabled } from "@/lib/portraits";
 import { ProfileTabs } from "./ProfileTabs";
 
 export const metadata: Metadata = { title: "Persona" };
@@ -39,13 +40,13 @@ async function Profile({ params }: Pick<PageProps<"/projects/[projectId]/persona
   const base = `/projects/${projectId}`;
   return (
     <div>
-      {row.full_status === "running" && <AutoRefresh />}
+      {(row.full_status === "running" || row.portrait_status === "running") && <AutoRefresh />}
       <Link href={`${base}/personas`} style={{ display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 18, font: "500 13px/18px var(--font-sans)", color: "var(--text-tertiary)" }}>
         <Icon name="arrow-left" size={16} />
         All personas
       </Link>
       <Card padding={28} style={{ display: "flex", gap: 28, alignItems: "center", marginBottom: 22, flexWrap: "wrap" }}>
-        <PersonaAvatar name={v.name} size={120} />
+        <Portrait row={row} v={v} />
         <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <Badge tone={v.segmentType.toLowerCase()}>{v.segmentType}</Badge>
@@ -72,6 +73,31 @@ async function Profile({ params }: Pick<PageProps<"/projects/[projectId]/persona
         <p style={{ margin: "-8px 0 18px", font: "var(--type-caption)", color: "var(--text-tertiary)" }}>Directional. Double-check with real users.</p>
       )}
       {full ? <FullProfile row={row} full={full} firstName={v.firstName} /> : <Sketch row={row} firstName={v.firstName} />}
+    </div>
+  );
+}
+
+function Portrait({ row, v }: { row: data.PersonaRow; v: ReturnType<typeof personaView> }) {
+  const paint = generatePortraitsAction.bind(null, row.project_id, row.id);
+  const running = row.portrait_status === "running";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+      <span style={{ position: "relative", display: "inline-flex" }}>
+        <PersonaAvatar name={v.name} src={v.portraitUrl} size={120} />
+        {running && (
+          <span style={{ position: "absolute", inset: 0, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: "oklch(1 0 0 / 0.6)" }}>
+            <TypingDots />
+          </span>
+        )}
+      </span>
+      {portraitsEnabled() && !running && (
+        <ActionButton action={paint} icon={v.portraitUrl ? "refresh-cw" : "image"} variant="ghost" size="sm" pendingLabel="Starting…">
+          {row.portrait_status === "failed" ? "Try again" : v.portraitUrl ? "New portrait" : "Paint portrait"}
+        </ActionButton>
+      )}
+      {row.portrait_status === "failed" && row.portrait_error && (
+        <span style={{ maxWidth: 160, textAlign: "center", font: "var(--type-caption)", color: "var(--danger)" }}>{row.portrait_error}</span>
+      )}
     </div>
   );
 }

@@ -71,7 +71,7 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
   return (
     <div style={{ height: "calc(100dvh - 80px)", display: "flex", flexDirection: "column", maxWidth: 820, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 18, borderBottom: "1px solid var(--border-subtle)" }}>
-        <PersonaAvatar name={p.name} size={48} status={typing ? "typing" : "online"} />
+        <PersonaAvatar name={p.name} src={p.portraitUrl} size={48} status={typing ? "typing" : "online"} />
         <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
           <span style={{ font: "var(--type-title)", fontWeight: 700 }}>{p.name}</span>
           <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>{[p.occupation, p.location].filter(Boolean).join(" · ")}</span>
@@ -83,11 +83,11 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
       </div>
       <div ref={scroller} style={{ flex: 1, overflowY: "auto", padding: "24px 4px", display: "flex", flexDirection: "column", gap: 14 }}>
         {msgs.map((m, i) => (
-          <ChatMessage key={m.id} role={m.role} name={p.name} showAvatar={m.role === "persona" && (i === 0 || msgs[i - 1].role !== "persona")}>
+          <ChatMessage key={m.id} role={m.role} name={p.name} src={p.portraitUrl} showAvatar={m.role === "persona" && (i === 0 || msgs[i - 1].role !== "persona")}>
             {m.content}
           </ChatMessage>
         ))}
-        {typing && <TypingIndicator name={p.name} />}
+        {typing && <TypingIndicator name={p.name} src={p.portraitUrl} />}
         {failedStart && msgs.length === 0 && (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, padding: 24, font: "var(--type-body)", color: "var(--text-secondary)" }}>
             {p.firstName} didn&apos;t pick up.

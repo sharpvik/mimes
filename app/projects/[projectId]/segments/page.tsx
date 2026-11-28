@@ -37,6 +37,7 @@ async function Segments({ params }: Pick<PageProps<"/projects/[projectId]/segmen
     description: x.segment.description,
     segmentType: x.segment_type,
     personaName: personaView(x).name,
+    personaSrc: personaView(x).portraitUrl,
     businessFit: x.segment.business_fit_score,
     accessibility: x.segment.accessibility_score,
     size: formatSize(x.segment.estimated_size),
