@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { deleteProjectAction, findSegmentsAction, reanalyzeProjectAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
 import { CardHeading } from "@/components/app/CardHeading";
@@ -11,6 +11,7 @@ import { PageHeader, PageSkeleton } from "@/components/app/PageHeader";
 import { ProjectLogo } from "@/components/app/LogoPicker";
 import { ProjectForm } from "@/components/app/ProjectForm";
 import { Severity } from "@/components/app/Severity";
+import { TabPanels } from "@/components/app/TabPanels";
 import { Badge } from "@/components/ds/Badge";
 import { Card } from "@/components/ds/Card";
 import { Icon } from "@/components/ds/Icon";
@@ -39,46 +40,49 @@ async function Project({ params }: Pick<PageProps<"/projects/[projectId]">, "par
         title={<span style={{ display: "flex", alignItems: "center", gap: 16 }}><ProjectLogo projectId={p.id} name={p.name} src={logoUrl(p)} />{p.name}</span>}
         sub="Here's your idea and how we read it. If we got it wrong, edit it and analyze it again."
         actions={<DeleteProjectButton name={p.name} action={deleteProjectAction.bind(null, p.id)} />} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 24, alignItems: "start" }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 24, minWidth: 0 }}>
-          <ProjectForm action={reanalyzeProjectAction.bind(null, p.id)} submitLabel="Analyze again" initial={p} />
-          {a && <Severity project={p} />}
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <h2 style={{ margin: 0, font: "var(--type-h3)" }}>Here&apos;s how we read it</h2>
-            {a && p.analysis_ms != null && <Badge tone="success" dot>Done in {Math.max(1, Math.round(p.analysis_ms / 1000))}s</Badge>}
+      <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
+        <ProjectForm wide action={reanalyzeProjectAction.bind(null, p.id)} submitLabel="Analyze again" initial={p} />
+        {p.analysis_error && (
+          <Card tone="sunken" style={{ background: "var(--danger-soft)", display: "flex", gap: 12 }}>
+            <Icon name="circle-alert" size={18} color="var(--danger)" style={{ marginTop: 2 }} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ font: "var(--type-label)" }}>We couldn&apos;t read your idea{a ? " this time" : ""}.</span>
+              <span style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>{p.analysis_error} Try &ldquo;Analyze again&rdquo;.</span>
+            </div>
+          </Card>
+        )}
+        {a && (
+          <div>
+            <TabPanels tabs={[
+              {
+                value: "summary",
+                label: "Summary",
+                content: (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                    <div className="grid-2" style={{ gap: 14 }}>
+                      <Block icon="file-text" title="Summary" text={a.summary}
+                        aside={p.analysis_ms != null && <Badge tone="success" dot>Done in {Math.max(1, Math.round(p.analysis_ms / 1000))}s</Badge>} />
+                      <Block icon="workflow" title="How it works" text={a.howItWorks} />
+                      <Block icon="circle-alert" title="Problem" text={a.problemStatement} />
+                      <Block icon="lightbulb" title="Solution" text={a.solution} />
+                    </div>
+                    <SegmentsCta project={p} />
+                  </div>
+                ),
+              },
+              { value: "evaluation", label: "Evaluation", content: <Severity project={p} /> },
+            ]} />
           </div>
-          {p.analysis_error && (
-            <Card tone="sunken" style={{ background: "var(--danger-soft)", display: "flex", gap: 12 }}>
-              <Icon name="circle-alert" size={18} color="var(--danger)" style={{ marginTop: 2 }} />
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <span style={{ font: "var(--type-label)" }}>We couldn&apos;t read your idea{a ? " this time" : ""}.</span>
-                <span style={{ font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>{p.analysis_error} Try &ldquo;Analyze again&rdquo;.</span>
-              </div>
-            </Card>
-          )}
-          {a && (
-            <>
-              <Block icon="file-text" title="Summary" text={a.summary} />
-              <div className="grid-2" style={{ gap: 14 }}>
-                <Block icon="circle-alert" title="Problem" text={a.problemStatement} />
-                <Block icon="lightbulb" title="Solution" text={a.solution} />
-              </div>
-              <Block icon="workflow" title="How it works" text={a.howItWorks} />
-              <SegmentsCta project={p} />
-            </>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );
 }
 
-function Block({ icon, title, text }: { icon: string; title: string; text: string }) {
+function Block({ icon, title, text, aside }: { icon: string; title: string; text: string; aside?: ReactNode }) {
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <CardHeading icon={icon}>{title}</CardHeading>
+      <CardHeading icon={icon} aside={aside || undefined}>{title}</CardHeading>
       <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>{text}</p>
     </Card>
   );

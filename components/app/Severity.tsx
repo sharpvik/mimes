@@ -65,53 +65,61 @@ export function Severity({ project: p }: { project: ProjectRow }) {
   );
 }
 
+/** The score and why on the left, what people actually said on the right; one column when narrow. */
 function Score({ s }: { s: ProblemSeverity }) {
   const c = CLASS[s.severity_classification] ?? CLASS.minor;
+  const voices = s.complaint_themes.length > 0 || s.sources.length > 0;
+  const column = { display: "flex", flexDirection: "column", gap: 18, minWidth: 0 } as const;
   return (
-    <>
-      <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-          <span style={{ font: "700 40px/1 var(--font-sans)", letterSpacing: "var(--tracking-snug)" }}>
-            {Math.round(s.overall_score)}<span style={{ font: "500 16px/1 var(--font-sans)", color: "var(--text-tertiary)" }}> / 100</span>
-          </span>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <Badge tone={c.tone} dot>{c.label}</Badge>
-            <Badge tone={s.go_no_go === "go" ? "success" : "neutral"}>{s.go_no_go === "go" ? "Worth pursuing" : "Weak case"}</Badge>
+    <div className={voices ? "grid-2" : undefined} style={{ gap: 32, alignItems: "start" }}>
+      <div style={column}>
+        <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
+            <span style={{ font: "700 40px/1 var(--font-sans)", letterSpacing: "var(--tracking-snug)" }}>
+              {Math.round(s.overall_score)}<span style={{ font: "500 16px/1 var(--font-sans)", color: "var(--text-tertiary)" }}> / 100</span>
+            </span>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <Badge tone={c.tone} dot>{c.label}</Badge>
+              <Badge tone={s.go_no_go === "go" ? "success" : "neutral"}>{s.go_no_go === "go" ? "Worth pursuing" : "Weak case"}</Badge>
+            </div>
           </div>
+          <p style={{ margin: 0, flex: 1, minWidth: 220, font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>{s.final_verdict}</p>
         </div>
-        <p style={{ margin: 0, flex: 1, minWidth: 220, font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>{s.final_verdict}</p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 16 }}>
+          <Dimension label="Urgency" value={s.urgency_score} why={s.urgency_justification} />
+          <Dimension label="Intensity" value={s.intensity_score} why={s.intensity_justification} />
+          <Dimension label="Frequency" value={s.frequency_score} why={s.frequency_justification} note={s.expected_cadence} />
+        </div>
+
+        <div className="grid-2" style={{ gap: 14 }}>
+          <Fact icon="wrench" title="What people do today" text={s.most_common_workaround} />
+          <Fact icon="banknote" title="Money on the table" text={s.economic_signal} />
+        </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16 }}>
-        <Dimension label="Urgency" value={s.urgency_score} why={s.urgency_justification} />
-        <Dimension label="Intensity" value={s.intensity_score} why={s.intensity_justification} />
-        <Dimension label="Frequency" value={s.frequency_score} why={s.frequency_justification} note={s.expected_cadence} />
-      </div>
-
-      <div className="grid-2" style={{ gap: 14 }}>
-        <Fact icon="wrench" title="What people do today" text={s.most_common_workaround} />
-        <Fact icon="banknote" title="Money on the table" text={s.economic_signal} />
-      </div>
-
-      {s.complaint_themes.length > 0 && (
-        <Section title="What people complain about">
-          {s.complaint_themes.map((t, i) => <Theme key={`${i}:${t.theme}`} theme={t} />)}
-        </Section>
+      {voices && (
+        <div style={column}>
+          {s.complaint_themes.length > 0 && (
+            <Section title="What people complain about">
+              {s.complaint_themes.map((t, i) => <Theme key={`${i}:${t.theme}`} theme={t} />)}
+            </Section>
+          )}
+          {s.sources.length > 0 && (
+            <Section title={`Sources (${s.sources.length})`}>
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+                {s.sources.map((x) => (
+                  <li key={x.url} style={{ font: "var(--type-body-sm)", display: "flex", gap: 8, minWidth: 0 }}>
+                    <span style={{ color: "var(--text-tertiary)", flexShrink: 0 }}>{x.platform}</span>
+                    <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.title || x.url}</a>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </div>
       )}
-
-      {s.sources.length > 0 && (
-        <Section title={`Sources (${s.sources.length})`}>
-          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
-            {s.sources.map((x) => (
-              <li key={x.url} style={{ font: "var(--type-body-sm)", display: "flex", gap: 8, minWidth: 0 }}>
-                <span style={{ color: "var(--text-tertiary)", flexShrink: 0 }}>{x.platform}</span>
-                <a href={x.url} target="_blank" rel="noopener noreferrer nofollow" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{x.title || x.url}</a>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-    </>
+    </div>
   );
 }
 

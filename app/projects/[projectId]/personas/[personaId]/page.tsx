@@ -18,7 +18,7 @@ import * as data from "@/lib/data";
 import type { Persona } from "@/lib/engine-types";
 import { asList, formatSize, personaView } from "@/lib/persona";
 import { portraitsEnabled } from "@/lib/portraits";
-import { ProfileTabs } from "./ProfileTabs";
+import { TabPanels } from "@/components/app/TabPanels";
 
 export const metadata: Metadata = { title: "Persona" };
 
@@ -217,7 +217,7 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
       ),
     },
   ];
-  return <ProfileTabs tabs={tabs} />;
+  return <TabPanels tabs={tabs} />;
 }
 
 function Fact({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
