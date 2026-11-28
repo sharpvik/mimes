@@ -177,6 +177,9 @@ a:hover { color: var(--accent-pressed); text-decoration: underline; text-underli
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .grid-main-aside { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 18px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Line tabs sit flush in a strip that clips, so an outline would be cut: focus tints the tab instead. */
+.tab-line { background: none; border-radius: 6px 6px 0 0; }
+.tab-line:focus-visible { outline: none; background: var(--accent-soft); color: var(--text-primary) !important; }
 
 @media (max-width: 900px) {
   .shell { display: block; --shell-chrome: 84px; }

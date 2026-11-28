@@ -10,12 +10,12 @@ export interface TabItem {
 // overflow-x alone makes the y axis scrollable too, so it's clipped
 // explicitly, and nothing inside may stick out past the strip's height. The
 // line variant's baseline is an inset shadow the active underline paints
-// over, and focus rings sit inside each tab so the clipping can't cut them.
+// over, and focus shows inside each tab (globals.css) so the clip can't cut it.
 export function Tabs({ items, value, onChange, variant = "pill" }: { items: TabItem[]; value: string; onChange?: (v: string) => void; variant?: "pill" | "line" }) {
   const line = variant === "line";
   return (
-    <div role="tablist" style={{ display: "inline-flex", gap: line ? 12 : 2, padding: line ? 0 : 3, margin: line ? "0 -4px" : 0, background: line ? "transparent" : "var(--paper-2)", borderRadius: line ? 0 : 999,
-      boxShadow: line ? "inset 0 -1px 0 var(--border-subtle)" : "none", maxWidth: line ? "calc(100% + 8px)" : "100%", overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
+    <div role="tablist" style={{ display: "inline-flex", gap: line ? 20 : 2, padding: line ? 0 : 3, background: line ? "transparent" : "var(--paper-2)", borderRadius: line ? 0 : 999,
+      boxShadow: line ? "inset 0 -1px 0 var(--border-subtle)" : "none", maxWidth: "100%", overflowX: "auto", overflowY: "hidden", scrollbarWidth: "none" }}>
       {items.map((it) => {
         const on = it.value === value;
         const count = it.count != null && <span style={{ marginLeft: 6, color: "var(--text-tertiary)", fontWeight: 500 }}>{it.count}</span>;
@@ -26,8 +26,8 @@ export function Tabs({ items, value, onChange, variant = "pill" }: { items: TabI
             {it.label}{count}
           </button>
         ) : (
-          <button key={it.value} type="button" role="tab" aria-selected={on} onClick={() => onChange?.(it.value)}
-            style={{ height: 40, padding: "0 4px", border: "none", borderBottom: "2px solid " + (on ? "var(--accent)" : "transparent"), background: "none", cursor: "pointer", font: "600 14px/1 var(--font-sans)", whiteSpace: "nowrap", outlineOffset: -2, flexShrink: 0, color: on ? "var(--text-primary)" : "var(--text-tertiary)" }}>
+          <button key={it.value} type="button" role="tab" aria-selected={on} onClick={() => onChange?.(it.value)} className="tab-line"
+            style={{ height: 40, padding: 0, border: "none", borderBottom: "2px solid " + (on ? "var(--accent)" : "transparent"), cursor: "pointer", font: "600 14px/1 var(--font-sans)", whiteSpace: "nowrap", flexShrink: 0, color: on ? "var(--text-primary)" : "var(--text-tertiary)" }}>
             {it.label}{count}
           </button>
         );
