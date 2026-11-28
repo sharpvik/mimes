@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import * as data from "@/lib/data";
 import { pointsFromInterview, pointsFromPanel } from "@/lib/action-points";
+import { deleteAbandonedAttachments, MAX_IMAGES, saveAttachment } from "@/lib/attachments";
 import { analyzeProject, EngineError } from "@/lib/engine";
 import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
 import { ChatError, compactInterview, interviewOpener, interviewReply, panelReply } from "@/lib/interviews";
@@ -125,36 +126,66 @@ export async function generatePortraitsAction(projectId: string, personaId?: str
   refresh();
 }
 
+// Images
+
+/** Stores one picked image ahead of the message it'll go with. */
+export async function uploadImageAction(projectId: string, form: FormData): Promise<{ image?: data.ImageView; error?: string }> {
+  if (!(await data.getProject(projectId))) return { error: "That project no longer exists." };
+  try {
+    const res = await saveAttachment(projectId, form);
+    if (res.image) after(deleteAbandonedAttachments);
+    return res;
+  } catch (e) {
+    console.error("image upload failed", projectId, e);
+    return { error: "We couldn't upload that image. Try again." };
+  }
+}
+
+/** The images picked for a message, checked to be this project's and not sent with anything yet. */
+async function pickedImages(projectId: string, sent: unknown): Promise<{ images?: data.AttachmentRow[]; error?: string }> {
+  const ids = Array.isArray(sent) ? sent.filter((x): x is string => typeof x === "string") : [];
+  if (!ids.length) return { images: [] };
+  if (ids.length > MAX_IMAGES) return { error: `Attach up to ${MAX_IMAGES} images at a time.` };
+  const images = await data.unclaimedAttachments(projectId, ids);
+  if (images.length !== new Set(ids).size) return { error: "Some of those images are gone. Attach them again." };
+  return { images };
+}
+
 // Interviews
 
-export type ChatResult = { messages?: data.MessageRow[]; error?: string };
+export type ChatMessageView = { id: string; role: data.MessageRow["role"]; content: string; images: data.ImageView[] };
+export type ChatResult = { messages?: ChatMessageView[]; error?: string };
 
 const chatMessage = (e: unknown) => (e instanceof ChatError ? e.message : "Something went wrong. Try again.");
+
+const messageView = (m: data.MessageRow): ChatMessageView => ({ id: m.id, role: m.role, content: m.content, images: m.attachments.map(data.imageView) });
 
 /** The persona's opening line, once, for an interview with no messages yet. */
 export async function startInterviewAction(projectId: string, personaId: string): Promise<ChatResult> {
   if ((await data.listMessages(personaId)).length) return { messages: [] };
   try {
     const reply = await interviewOpener(projectId, personaId);
-    return { messages: [await data.addMessage(personaId, "persona", reply)] };
+    return { messages: [messageView(await data.addMessage(personaId, "persona", reply))] };
   } catch (e) {
     return { error: chatMessage(e) };
   }
 }
 
-/** Sends one question. Both turns are stored only once the reply arrives, so a failure leaves no orphan. */
-export async function sendInterviewMessageAction(projectId: string, personaId: string, text: string): Promise<ChatResult> {
+/** Sends one question and any images. Both turns are stored only once the reply arrives, so a failure leaves no orphan. */
+export async function sendInterviewMessageAction(projectId: string, personaId: string, text: string, imageIds: string[] = []): Promise<ChatResult> {
   const message = text.trim().slice(0, MAX_MESSAGE);
-  if (!message) return { error: "Type a question first." };
+  const { images, error } = await pickedImages(projectId, imageIds);
+  if (!images) return { error };
+  if (!message && !images.length) return { error: "Type a question first." };
   try {
-    const reply = await interviewReply(projectId, personaId, message);
-    const asked = await data.addMessage(personaId, "user", message);
+    const reply = await interviewReply(projectId, personaId, message, images);
+    const asked = await data.addMessage(personaId, "user", message, images);
     const answered = await data.addMessage(personaId, "persona", reply);
     after(async () => {
-      await pointsFromInterview(projectId, personaId, message, reply, answered.id);
+      await pointsFromInterview(projectId, personaId, message, images, reply, answered.id);
       await compactInterview(projectId, personaId);
     });
-    return { messages: [asked, answered] };
+    return { messages: [messageView(asked), messageView(answered)] };
   } catch (e) {
     return { error: chatMessage(e) };
   }
@@ -172,15 +203,22 @@ export async function setPanelMemberAction(projectId: string, personaId: string,
   refresh();
 }
 
-export async function askPanelAction(projectId: string, question: string): Promise<{ roundId?: string; personaIds?: string[]; error?: string }> {
+export async function askPanelAction(projectId: string, question: string, imageIds: string[] = []): Promise<{ roundId?: string; personaIds?: string[]; images?: data.ImageView[]; error?: string }> {
   const q = question.trim().slice(0, MAX_MESSAGE);
-  if (!q) return { error: "Type a question first." };
+  const { images, error } = await pickedImages(projectId, imageIds);
+  if (!images) return { error };
+  if (!q && !images.length) return { error: "Type a question first." };
   const p = await data.getProject(projectId);
   if (!p) return { error: "That project no longer exists." };
   const personas = await data.listPersonas(projectId);
   const ids = p.panel_persona_ids.filter((id) => personas.some((x) => x.id === id));
   if (!ids.length) return { error: "Add a few personas to the panel first." };
-  return { roundId: await data.createPanelRound(projectId, q, ids), personaIds: ids };
+  try {
+    return { roundId: await data.createPanelRound(projectId, q, ids, images), personaIds: ids, images: images.map(data.imageView) };
+  } catch (e) {
+    console.error("panel round failed", projectId, e);
+    return { error: "Something went wrong. Try again." };
+  }
 }
 
 export async function answerPanelAction(
@@ -192,17 +230,17 @@ export async function answerPanelAction(
   if (!round || !round.persona_ids.includes(personaId)) return { error: "That question no longer exists." };
   let result: { content: string } | { error: string };
   try {
-    result = { content: await panelReply(projectId, personaId, roundId, round.question) };
+    result = { content: await panelReply(projectId, personaId, round) };
   } catch (e) {
     result = { error: chatMessage(e) };
   }
   await data.savePanelAnswer(roundId, personaId, result);
   if (round.points_status !== "none") {
     // The round was already read without this answer (it had failed); read the retry on its own.
-    if ("content" in result) after(() => pointsFromPanel(projectId, roundId, round.question, personaId));
+    if ("content" in result) after(() => pointsFromPanel(projectId, round, personaId));
   } else if (await data.claimPanelRoundPoints(roundId)) {
     // The last answer in (or failure) hands the whole round to the action-point reader.
-    after(() => pointsFromPanel(projectId, roundId, round.question));
+    after(() => pointsFromPanel(projectId, round));
   }
   return result;
 }

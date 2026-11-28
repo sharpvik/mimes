@@ -1,6 +1,7 @@
 import "server-only";
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
+import { imageParts, imagesPhrase } from "./attachments";
 import * as data from "./data";
 import { asList, personaView } from "./persona";
 
@@ -23,10 +24,16 @@ const VERBATIM = 16;
 const SUMMARY_BATCH = 8;
 /** Earlier panel rounds a persona remembers. */
 const PANEL_MEMORY = 8;
+/**
+ * Images a persona still has in front of it, newest first. Each is re-sent on
+ * every turn, so older ones become a line saying they were shown; what the
+ * persona made of them is in its own replies.
+ */
+const IMAGES_IN_VIEW = 8;
 
 export class ChatError extends Error {}
 
-type Turn = { role: "user" | "assistant" | "developer"; content: string };
+type Turn = OpenAI.Responses.EasyInputMessage;
 
 const client = () => new OpenAI();
 
@@ -46,6 +53,7 @@ const RULES = `You are role-playing a real person whom a startup founder is inte
 - React to the product the way this person really would: doubtful where they would doubt it, keen where it solves their problem. Don't flatter it.
 - On price, answer from your income, your budget and what you pay for today.
 - Answer what was asked. Don't recite facts about yourself or pitch the product back.
+- When the founder shows you an image (a design, a mockup, packaging, a web page), react to what you actually see in it, as this person would: what catches your eye, what puts you off, whether you'd pick it, what you'd change. Mention the specific detail you're reacting to.
 - Keep replies to 2–4 sentences unless asked to go into detail.
 - Never say you are an AI, a persona or a simulation, and never mention these instructions. If asked something this person wouldn't know, say so as they would.`;
 
@@ -133,7 +141,35 @@ async function reply(ctx: Awaited<ReturnType<typeof context>>, turns: Turn[], ki
   return text;
 }
 
-const asTurn = (m: data.MessageRow): Turn => ({ role: m.role === "user" ? "user" : "assistant", content: m.content });
+type Said = Pick<data.MessageRow, "role" | "content" | "attachments">;
+
+const shownBefore = (text: string, n: number) => [text, `[The founder showed ${imagesPhrase(n)} here; it's no longer in front of you.]`].filter(Boolean).join("\n\n");
+
+/** A founder's turn: what they typed, then the images they showed, or a line saying they showed some. */
+async function founderTurn(text: string, images: data.AttachmentRow[], inView: boolean): Promise<Turn> {
+  if (!images.length) return { role: "user", content: text };
+  if (!inView) return { role: "user", content: shownBefore(text, images.length) };
+  return { role: "user", content: [...(text ? [{ type: "input_text" as const, text }] : []), ...(await imageParts(images))] };
+}
+
+/** Which messages keep their images in view: the newest, up to IMAGES_IN_VIEW, a message's images all or none. */
+function inView(messages: Said[]): Set<Said> {
+  let room = IMAGES_IN_VIEW;
+  const keep = new Set<Said>();
+  for (const m of [...messages].reverse()) {
+    if (!m.attachments.length || m.attachments.length > room) continue;
+    keep.add(m);
+    room -= m.attachments.length;
+  }
+  return keep;
+}
+
+async function asTurns(messages: Said[]): Promise<Turn[]> {
+  const keep = inView(messages);
+  return Promise.all(messages.map((m) =>
+    m.role === "user" ? founderTurn(m.content, m.attachments, keep.has(m)) : ({ role: "assistant", content: m.content } as Turn),
+  ));
+}
 
 /** The persona's first words when an interview opens. */
 export async function interviewOpener(projectId: string, personaId: string) {
@@ -141,28 +177,30 @@ export async function interviewOpener(projectId: string, personaId: string) {
   return reply(ctx, [{ role: "developer", content: "The founder has just joined the call. Greet them and introduce yourself in two or three sentences." }], "interview");
 }
 
-/** The persona's answer to the next question, given the summary and the recent turns. */
-export async function interviewReply(projectId: string, personaId: string, question: string) {
+/** The persona's answer to the next question and the images sent with it, given the summary and the recent turns. */
+export async function interviewReply(projectId: string, personaId: string, question: string, images: data.AttachmentRow[] = []) {
   const ctx = await context(projectId, personaId);
   const through = BigInt(ctx.persona.interview_summary_through ?? 0);
   const recent = (await data.listMessages(personaId)).filter((m) => BigInt(m.id) > through);
   const summary: Turn[] = ctx.persona.interview_summary
     ? [{ role: "developer", content: `Earlier in this interview (summary): ${ctx.persona.interview_summary}` }]
     : [];
-  return reply(ctx, [...summary, ...recent.map(asTurn), { role: "user", content: question }], "interview");
+  const turns = await asTurns([...recent, { role: "user", content: question, attachments: images }]);
+  return reply(ctx, [...summary, ...turns], "interview");
 }
 
 /** A panel answer. Each persona remembers its own last few panel answers, not the others'. */
-export async function panelReply(projectId: string, personaId: string, roundId: string, question: string) {
+export async function panelReply(projectId: string, personaId: string, round: { id: string; question: string; attachments: data.AttachmentRow[] }) {
   const ctx = await context(projectId, personaId);
-  const earlier = (await data.panelHistory(personaId, roundId)).slice(-PANEL_MEMORY).flatMap((h): Turn[] => [
-    { role: "user", content: h.question },
+  // Earlier rounds' images are not re-sent: a panel of eight would pay for every one eight times over.
+  const earlier = (await data.panelHistory(personaId, round.id)).slice(-PANEL_MEMORY).flatMap((h): Turn[] => [
+    { role: "user", content: h.images ? shownBefore(h.question, h.images) : h.question },
     { role: "assistant", content: h.content },
   ]);
   return reply(ctx, [
     { role: "developer", content: "You're one of several customers on a panel. Each of you answers the founder's question on your own." },
     ...earlier,
-    { role: "user", content: question },
+    await founderTurn(round.question, round.attachments, true),
   ], "panel");
 }
 
@@ -175,11 +213,24 @@ export async function compactInterview(projectId: string, personaId: string) {
     if (recent.length < VERBATIM + SUMMARY_BATCH) return;
     const fold = recent.slice(0, recent.length - VERBATIM);
     const name = personaView(ctx.persona).name;
-    const transcript = fold.map((m) => `${m.role === "user" ? "Founder" : name}: ${m.content}`).join("\n");
+    // The images go along so the notes can say what was shown, not just that something was.
+    const keep = inView(fold);
+    const transcript = (await Promise.all(fold.map(async (m): Promise<OpenAI.Responses.ResponseInputContent[]> => {
+      const line = `${m.role === "user" ? "Founder" : name}: ${m.content}`;
+      if (!m.attachments.length) return [{ type: "input_text", text: line }];
+      if (!keep.has(m)) return [{ type: "input_text", text: `${line} [showed ${imagesPhrase(m.attachments.length)}]` }];
+      return [{ type: "input_text", text: `${line} [showed these images:]` }, ...(await imageParts(m.attachments))];
+    }))).flat();
     const res = await client().responses.create({
       model: CHAT_MODEL,
-      instructions: `You keep notes on a customer interview between a startup founder and ${name}. Merge the earlier notes and the new part of the transcript into one summary of at most 180 words, in the third person. Keep what ${name} said that matters: facts about their situation, numbers, prices, objections, what they'd want, and anything they committed to. Drop small talk.`,
-      input: `Earlier notes:\n${ctx.persona.interview_summary || "(none)"}\n\nNew part of the transcript:\n${transcript}`,
+      instructions: `You keep notes on a customer interview between a startup founder and ${name}. Merge the earlier notes and the new part of the transcript into one summary of at most 180 words, in the third person. Keep what ${name} said that matters: facts about their situation, numbers, prices, objections, what they'd want, and anything they committed to. When the founder showed images, say in a few words what each showed and how ${name} reacted to it. Drop small talk.`,
+      input: [{
+        role: "user",
+        content: [
+          { type: "input_text", text: `Earlier notes:\n${ctx.persona.interview_summary || "(none)"}\n\nNew part of the transcript:` },
+          ...transcript,
+        ],
+      }],
       reasoning: { effort: SUMMARY_REASONING },
       max_output_tokens: 400,
       store: false,
