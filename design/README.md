@@ -26,7 +26,7 @@ The logo is the lowercase m drawn as two people side by side (an arch for should
 - `SKILL.md`: an Agent Skill wrapper.
 
 There's no existing component library, so the set above was authored from scratch around the brief and the API.
-**Intentional additions:** `Icon` wraps the Lucide font. `ScoreBar`, `ConfidenceMeter` and `SegmentRow` visualize the API's 0–1 scores.
+**Intentional additions:** `Icon` wraps the Lucide font. `ScoreBar` and `ConfidenceMeter` visualize the API's 0–1 scores. `SegmentRow` shows pain and urgency as 1–4 levels read from the segment's `key_characteristics`, because the API sends business fit and ease of reach as 0.
 
 ## Content fundamentals
 - **Voice:** friendly and founder-casual, like a sharp research buddy rather than an enterprise tool. Write plain sentences and skip the hype.

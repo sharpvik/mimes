@@ -4,7 +4,7 @@ Click-through recreation of the core Mimes product flow, built from the design-s
 
 Screens (`index.html`, route persisted in localStorage):
 - **Project** (`screens/project-setup.jsx`) — business idea form → summary / problem / solution / how it works (`/api/projects/analyze`)
-- **Segments** (`screens/segments.jsx`) — ranked segment list with fit, reach, size (`Segment`)
+- **Segments** (`screens/segments.jsx`) — ranked segment list with pain, urgency, size (`Segment`)
 - **Personas** (`screens/personas.jsx → PersonaGallery`) — character cards, tick to build a panel
 - **Profile** (`screens/personas.jsx → PersonaProfile`) — hero, quote, confidence, goals/frustrations/market tabs (`Persona`)
 - **Interview** (`screens/interview.jsx`) — 1:1 chat with typing state (`/api/avatar/chat`)

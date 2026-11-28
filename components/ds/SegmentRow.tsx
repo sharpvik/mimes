@@ -8,7 +8,7 @@ import { PersonaAvatar } from "./PersonaAvatar";
 /** A 1–4 level with its word; `detail` shows on hover. */
 export interface Level {
   label: string;
-  value: number;
+  value: 1 | 2 | 3 | 4;
   detail?: string;
 }
 

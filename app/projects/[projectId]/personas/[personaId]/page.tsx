@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, type ComponentProps, type ReactNode } from "react";
 import { generatePortraitsAction, writeFullProfileAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
 import { AutoRefresh } from "@/components/app/AutoRefresh";
@@ -135,12 +135,18 @@ function SegmentFacts({ segment: s }: { segment: data.PersonaRow["segment"] }) {
   return (
     <Card tone="sunken" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ font: "var(--type-title)" }}>Their segment</div>
-      {segmentScore(s.business_fit_score) && <ScoreBar label="Business fit" value={segmentScore(s.business_fit_score)} />}
-      {segmentScore(s.accessibility_score) && <ScoreBar label="Ease of reach" value={segmentScore(s.accessibility_score)} tone="neutral" />}
-      {segmentScore(s.market_share_potential) && <ScoreBar label="Obtainable share" value={segmentScore(s.market_share_potential)} tone="success" />}
+      <Score label="Business fit" value={s.business_fit_score} />
+      <Score label="Ease of reach" value={s.accessibility_score} tone="neutral" />
+      <Score label="Obtainable share" value={s.market_share_potential} tone="success" />
       <Fact k="Estimated size" v={formatSize(s.estimated_size)} mono />
     </Card>
   );
+}
+
+/** A bar for a 0–1 score the engine computed; nothing for one it sent as 0. */
+function Score({ label, value, tone }: { label: string; value: number | undefined; tone?: ComponentProps<typeof ScoreBar>["tone"] }) {
+  const v = segmentScore(value);
+  return v ? <ScoreBar label={label} value={v} tone={tone} /> : null;
 }
 
 function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Persona; firstName: string }) {
@@ -199,8 +205,8 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
             {m.spending_behavior && <Fact k="How they spend" v={m.spending_behavior} />}
             {m.avg_customer_value != null && <Fact k="Average customer value" v={String(m.avg_customer_value)} />}
             {/* The engine sends a 0–1 number, the reference a string. */}
-            {typeof m.growth_potential === "string" ? <Fact k="Growth potential" v={m.growth_potential} />
-              : segmentScore(m.growth_potential) && <ScoreBar label="Growth potential" value={m.growth_potential} tone="success" />}
+            {typeof m.growth_potential === "string" ? m.growth_potential && <Fact k="Growth potential" v={m.growth_potential} />
+              : <Score label="Growth potential" value={m.growth_potential} tone="success" />}
           </Card>
           <List title="Competitive threats" items={asList(m.competitive_threats)} icon="swords" />
         </div>
@@ -214,7 +220,7 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
           {ai.pain_point_analysis && <Prose title="Pain points" text={ai.pain_point_analysis} />}
           {ai.solution_narrative && <Prose title="How your idea fits" text={ai.solution_narrative} />}
           {ai.competitive_positioning && <Prose title="Positioning" text={ai.competitive_positioning} />}
-          {typeof ai.channel_recommendations === "string" ? <Prose title="Reaching them" text={ai.channel_recommendations} />
+          {typeof ai.channel_recommendations === "string" ? ai.channel_recommendations && <Prose title="Reaching them" text={ai.channel_recommendations} />
             : <List title="Reaching them" items={ai.channel_recommendations ?? []} icon="send" />}
         </div>
       ),

@@ -23,7 +23,7 @@ function PersonaGallery({ go, panel, togglePanel }) {
   );
 }
 function PersonaProfile({ id, go }) {
-  const { Card, PersonaAvatar, Badge, ConfidenceMeter, Button, Tabs, Icon, ScoreBar } = window.MimesDS;
+  const { Card, PersonaAvatar, Badge, ConfidenceMeter, Button, Tabs, Icon } = window.MimesDS;
   const p = window.MIMES_DATA.personas.find(x => x.id === id) || window.MIMES_DATA.personas[0];
   const seg = window.MIMES_DATA.segments.find(s => s.persona === p.name);
   const [tab, setTab] = React.useState("overview");
@@ -63,7 +63,7 @@ function PersonaProfile({ id, go }) {
       </div>}
       {tab === "psych" && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>{list("Motivations", p.motivations, "heart")}{list("Frustrations", p.frustrations, "frown")}</div>}
       {tab === "market" && seg && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
-        <Card style={{ display: "flex", flexDirection: "column", gap: 14 }}><div style={{ font: "var(--type-title)" }}>Segment scores</div><ScoreBar label="Business fit" value={seg.fit} /><ScoreBar label="Ease of reach" value={seg.reach} tone="neutral" /></Card>
+        <Card tone="sunken" style={{ display: "flex", flexDirection: "column", gap: 14 }}><div style={{ font: "var(--type-title)" }}>Their segment</div>{fact("Pain", seg.pain.label)}{fact("Urgency", seg.urgency.label)}{fact("Estimated size", seg.size.toLocaleString("en-US"))}</Card>
         {list("Where to find them", p.channels, "megaphone")}
       </div>}
     </div>
