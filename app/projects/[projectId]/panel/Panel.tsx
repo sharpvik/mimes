@@ -1,0 +1,108 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { answerPanelAction, askPanelAction } from "@/app/actions";
+import { PageHeader } from "@/components/app/PageHeader";
+import { useToast } from "@/components/app/toast";
+import { Button } from "@/components/ds/Button";
+import { Card } from "@/components/ds/Card";
+import { Composer, TypingDots } from "@/components/ds/chat";
+import { Chip } from "@/components/ds/Chip";
+import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
+import type { PanelRound } from "@/lib/data";
+import type { PersonaView } from "@/lib/persona";
+
+type Person = { name: string; occupation?: string };
+
+export function Panel({ projectId, members, people, initial }: {
+  projectId: string;
+  members: PersonaView[];
+  people: Record<string, Person>;
+  initial: PanelRound[];
+}) {
+  const router = useRouter();
+  const toast = useToast();
+  const [rounds, setRounds] = useState(initial);
+  const [busy, setBusy] = useState(false);
+
+  const setAnswer = (roundId: string, personaId: string, a: { content?: string; error?: string }) =>
+    setRounds((rs) => rs.map((r) => (r.id === roundId ? { ...r, answers: { ...r.answers, [personaId]: { content: a.content ?? null, error: a.error ?? null } } } : r)));
+
+  const answer = (roundId: string, personaId: string) => answerPanelAction(projectId, roundId, personaId).then((a) => setAnswer(roundId, personaId, a));
+
+  const ask = async (q: string) => {
+    setBusy(true);
+    const res = await askPanelAction(projectId, q);
+    if (!res.roundId) {
+      setBusy(false);
+      toast({ tone: "danger", title: "Couldn't ask the panel", message: res.error });
+      return;
+    }
+    const ids = members.map((m) => m.id);
+    setRounds((rs) => [...rs, { id: res.roundId!, question: q, persona_ids: ids, answers: {} }]);
+    // Each answer shows up as soon as it arrives.
+    await Promise.all(ids.map((id) => answer(res.roundId!, id)));
+    setBusy(false);
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100dvh - 80px)" }}>
+      <PageHeader eyebrow="Panel" title="Ask everyone at once" sub="Same question, every persona. Handy for pricing checks and quick reactions to a concept."
+        actions={<Button variant="secondary" icon="user-plus" onClick={() => router.push(`/projects/${projectId}/personas`)}>Edit panel</Button>} />
+      <div style={{ display: "flex", gap: 8, marginBottom: 20, flexWrap: "wrap" }}>
+        {members.map((p) => (
+          <Chip key={p.id} size="sm" onClick={() => router.push(`/projects/${projectId}/personas/${p.id}`)}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><PersonaAvatar name={p.name} size={18} />{p.name}</span>
+          </Chip>
+        ))}
+      </div>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 28, marginBottom: 20 }}>
+        {rounds.length === 0 && (
+          <Card tone="sunken" padding={32} style={{ textAlign: "center", color: "var(--text-secondary)", font: "var(--type-body)" }}>Ask something below. Answers show up side by side.</Card>
+        )}
+        {rounds.map((r) => (
+          <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ alignSelf: "flex-end", background: "var(--accent)", color: "var(--text-on-accent)", padding: "11px 16px", borderRadius: 20, borderBottomRightRadius: 6, font: "var(--type-body)", maxWidth: 560, whiteSpace: "pre-wrap" }}>{r.question}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 14 }}>
+              {r.persona_ids.map((id) => {
+                const who = people[id];
+                if (!who) return null;
+                const a = r.answers[id];
+                return (
+                  <Card key={id} padding={18} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <PersonaAvatar name={who.name} size={32} />
+                      <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                        <span style={{ font: "var(--type-label)" }}>{who.name}</span>
+                        {who.occupation && <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>{who.occupation}</span>}
+                      </div>
+                    </div>
+                    {a?.content ? (
+                      <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-primary)", textWrap: "pretty", whiteSpace: "pre-wrap", animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>{a.content}</p>
+                    ) : a?.error ? (
+                      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>
+                        {who.name.split(" ")[0]} couldn&apos;t answer: {a.error}
+                        <Button size="sm" variant="ghost" icon="refresh-cw" onClick={() => { setAnswer(r.id, id, {}); answer(r.id, id); }}>Ask again</Button>
+                      </div>
+                    ) : (
+                      <div style={{ padding: "6px 0" }}><TypingDots /></div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ position: "sticky", bottom: 0, paddingBottom: 8, paddingTop: 8, background: "var(--bg-app)" }}>
+        {members.length > 0 ? (
+          <Composer placeholder="Ask the panel…" disabled={busy} onSend={ask}
+            suggestions={rounds.length ? [] : ["What would you pay for this?", "What's your biggest headache with this today?", "How do you find new tools?"]} />
+        ) : (
+          <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-tertiary)", textAlign: "center" }}>Your panel is empty. Pick personas to ask something new.</p>
+        )}
+      </div>
+    </div>
+  );
+}
