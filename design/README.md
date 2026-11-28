@@ -7,7 +7,7 @@
 - `mimes/docs/python-ai-service-api.md`: the AI service API (`/api/projects/analyze`, `/api/personas/analyze-segments`, `/api/avatar/chat`). Every domain component maps to its data model: `Segment`, `PreviewPersona`, `Persona` and chat history.
 - Brief from the user: soft and human, warm base, blue accent `#3F74D6`, a rounder friendly sans, balanced density, light mode only. Personas should feel human and get warm character cards. Confidence shows on profiles but not in chat. Copy is friendly and founder-casual.
 
-No logo was supplied. The wordmark is plain Figtree ExtraBold "mimes" until a real mark arrives.
+The logo is the lowercase m drawn as two people side by side (an arch for shoulders, a dot for a head) inside a speech bubble, next to the Figtree ExtraBold "mimes" wordmark. Sources live in `assets/logo/` (`mark.svg`, the 32 px-grid `favicon.svg`, `apple-icon.svg`); the cards are `guidelines/brand-logo.html` and `guidelines/brand-favicon.html`. In the app it is `components/ds/Logo.tsx`.
 
 ## Index
 - `styles.css`: the single entry point. It only holds `@import` lines (Google Fonts, the icon font, tokens).
