@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { checkSeverityAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
 import { AutoRefresh } from "@/components/app/AutoRefresh";
+import { CardHeading } from "@/components/app/CardHeading";
 import { Badge } from "@/components/ds/Badge";
 import { Card } from "@/components/ds/Card";
 import { Icon } from "@/components/ds/Icon";
 import { ScoreBar } from "@/components/ds/ScoreBar";
 import type { ProjectRow } from "@/lib/data";
+import { NO_EVIDENCE } from "@/lib/engine";
 import type { ProblemSeverity } from "@/lib/engine-types";
 
 // How badly people need this: the engine's severity score for the project's
@@ -25,24 +27,22 @@ const QUOTES_SHOWN = 2;
 export function Severity({ project: p }: { project: ProjectRow }) {
   const s = p.severity;
   const running = p.severity_status === "running";
+  const failed = p.severity_status === "failed";
+  // The same wording would find nothing again; what helps is rewording the idea and analyzing it again.
+  const retry = failed && p.severity_error !== NO_EVIDENCE;
   const check = checkSeverityAction.bind(null, p.id);
   return (
     <Card style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {running && <AutoRefresh />}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ width: 32, height: 32, borderRadius: 10, background: "var(--accent-soft)", color: "var(--accent)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-          <Icon name="gauge" size={17} />
-        </span>
-        <span style={{ font: "var(--type-title)", flex: 1 }}>How badly people need this</span>
-        {running && s && <Badge tone="accent" dot>Updating…</Badge>}
-      </div>
+      <CardHeading icon="gauge" aside={running && s ? <Badge tone="accent" dot>Updating…</Badge> : undefined}>How badly people need this</CardHeading>
 
-      {p.severity_status === "failed" && (
+      {failed && (
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", padding: 14, borderRadius: 14, background: "var(--danger-soft)" }}>
           <span style={{ flex: 1, minWidth: 200, font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>
-            {s ? "We couldn't update this. " : "We couldn't score this problem. "}{p.severity_error}
+            {s ? "We couldn't score the latest version of your idea. " : "We couldn't score this problem. "}{p.severity_error}
+            {s && " The score below is from an earlier version."}
           </span>
-          <ActionButton action={check} size="sm" variant="secondary" icon="refresh-cw" pendingLabel="Starting…">Try again</ActionButton>
+          {retry && <ActionButton action={check} size="sm" variant="secondary" icon="refresh-cw" pendingLabel="Starting…">Try again</ActionButton>}
         </div>
       )}
 
@@ -51,7 +51,7 @@ export function Severity({ project: p }: { project: ProjectRow }) {
           Reading what people say online about this problem: forums, reviews, Reddit. This takes about a minute.
         </p>
       )}
-      {!s && p.severity_status === "none" && (
+      {!s && !running && !failed && (
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <p style={{ margin: 0, flex: 1, minWidth: 200, font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>
             See how urgent, painful and frequent this problem is, from what people complain about online. Takes about a minute.
@@ -95,7 +95,7 @@ function Score({ s }: { s: ProblemSeverity }) {
 
       {s.complaint_themes.length > 0 && (
         <Section title="What people complain about">
-          {s.complaint_themes.map((t) => <Theme key={t.theme} theme={t} />)}
+          {s.complaint_themes.map((t, i) => <Theme key={`${i}:${t.theme}`} theme={t} />)}
         </Section>
       )}
 

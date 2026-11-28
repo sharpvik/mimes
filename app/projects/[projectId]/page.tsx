@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { deleteProjectAction, findSegmentsAction, reanalyzeProjectAction } from "@/app/actions";
 import { ActionButton } from "@/components/app/ActionButton";
+import { CardHeading } from "@/components/app/CardHeading";
 import { DeleteProjectButton } from "@/components/app/DeleteProjectButton";
 import { PageHeader, PageSkeleton } from "@/components/app/PageHeader";
 import { ProjectLogo } from "@/components/app/LogoPicker";
@@ -76,13 +77,8 @@ async function Project({ params }: Pick<PageProps<"/projects/[projectId]">, "par
 
 function Block({ icon, title, text }: { icon: string; title: string; text: string }) {
   return (
-    <Card>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-        <span style={{ width: 32, height: 32, borderRadius: 10, background: "var(--accent-soft)", color: "var(--accent)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-          <Icon name={icon} size={17} />
-        </span>
-        <span style={{ font: "var(--type-title)" }}>{title}</span>
-      </div>
+    <Card style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <CardHeading icon={icon}>{title}</CardHeading>
       <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-secondary)", textWrap: "pretty" }}>{text}</p>
     </Card>
   );

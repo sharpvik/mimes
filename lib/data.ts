@@ -2,10 +2,11 @@ import "server-only";
 import { one, query, transaction } from "./db";
 import type { Persona, PreviewPersona, ProblemSeverity, ProjectAnalysis, Segment, SegmentAnalysis, SegmentType } from "./engine-types";
 
-// Persona generation runs after the response is sent. A pod restart kills it
-// silently, so a run older than this is reported as stopped rather than
-// left spinning forever. The engine's own limit is 300s.
-const STALE_RUN_MS = 6 * 60 * 1000;
+// Slow engine calls run after the response is sent. A pod restart kills them
+// silently, so a run older than this is reported as stopped rather than left
+// spinning forever: a little over twice the call's own timeout (lib/engine.ts).
+const STALE_RUN_MS = 6 * 60 * 1000; // segments and personas: 300s
+const STALE_SEVERITY_MS = 3 * 60 * 1000; // problem severity: 120s
 
 export type RunStatus = "none" | "running" | "ready" | "failed";
 
@@ -65,8 +66,8 @@ export interface ProjectInput {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isUuid = (s: string) => UUID.test(s);
 
-function settle<T extends { status: RunStatus; startedAt: Date | null; error: string | null }>(run: T): T {
-  if (run.status === "running" && run.startedAt && Date.now() - run.startedAt.getTime() > STALE_RUN_MS) {
+function settle<T extends { status: RunStatus; startedAt: Date | null; error: string | null }>(run: T, staleMs = STALE_RUN_MS): T {
+  if (run.status === "running" && run.startedAt && Date.now() - run.startedAt.getTime() > staleMs) {
     return { ...run, status: "failed", error: "This run stopped before it finished. Try again." };
   }
   return run;
@@ -75,7 +76,7 @@ function settle<T extends { status: RunStatus; startedAt: Date | null; error: st
 function project(row: ProjectRow | undefined): ProjectRow | undefined {
   if (!row) return undefined;
   const run = settle({ status: row.segments_status, startedAt: row.segments_started_at, error: row.segments_error });
-  const severity = settle({ status: row.severity_status, startedAt: row.severity_started_at, error: row.severity_error });
+  const severity = settle({ status: row.severity_status, startedAt: row.severity_started_at, error: row.severity_error }, STALE_SEVERITY_MS);
   return { ...row, segments_status: run.status, segments_error: run.error, severity_status: severity.status, severity_error: severity.error };
 }
 
@@ -167,7 +168,8 @@ export async function saveAnalysis(id: string, result: { analysis: ProjectAnalys
 /**
  * Starts a severity run, replacing any still going: the newest analysis is
  * the one worth scoring. Returns the run's start time, which a finishing run
- * must match to be saved, so a superseded run's result is dropped.
+ * must match to be saved, so a superseded run's result is dropped. Nothing
+ * starts for a project without an analysis: there's no problem to score.
  */
 export async function startSeverityRun(id: string): Promise<Date | undefined> {
   if (!isUuid(id)) return undefined;
@@ -175,7 +177,7 @@ export async function startSeverityRun(id: string): Promise<Date | undefined> {
     // Milliseconds only, so the Date it comes back as still matches the column exactly.
     `UPDATE projects SET severity_status = 'running', severity_error = NULL,
        severity_started_at = date_trunc('milliseconds', clock_timestamp())
-     WHERE id = $1 RETURNING severity_started_at AS started`,
+     WHERE id = $1 AND analysis IS NOT NULL RETURNING severity_started_at AS started`,
     [id],
   );
   return row?.started;

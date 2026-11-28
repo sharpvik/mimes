@@ -39,7 +39,8 @@ export async function runSegments(projectId: string) {
 export async function runSeverity(projectId: string, started: Date) {
   try {
     const p = await data.getProject(projectId);
-    if (!p?.analysis) return;
+    if (!p) return;
+    if (!p.analysis) throw new EngineError("Analyze the idea first.");
     const severity = await enhanceProblemSeverity({
       problem: p.analysis.problemStatement || p.business_idea,
       solution: p.analysis.solution,
