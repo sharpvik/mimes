@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The design system source; the app uses its ports in components/ds.
     "design/**",
+    // Feature worktrees inside the checkout: each lints itself.
+    ".claude/**",
   ]),
 ]);
 
