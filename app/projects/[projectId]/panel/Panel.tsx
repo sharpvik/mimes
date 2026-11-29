@@ -8,7 +8,7 @@ import { useToast } from "@/components/app/toast";
 import { uploadImage } from "@/components/app/upload-image";
 import { Button } from "@/components/ds/Button";
 import { Card } from "@/components/ds/Card";
-import { ChatImages, Composer, TypingDots, type ChatImage } from "@/components/ds/chat";
+import { ChatImages, Composer, ReplySources, TypingDots, type ChatImage, type ChatSource } from "@/components/ds/chat";
 import { Chip } from "@/components/ds/Chip";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import type { PanelRound } from "@/lib/data";
@@ -31,8 +31,8 @@ export function Panel({ projectId, members, people, initial }: {
   const key = (roundId: string, personaId: string) => `${roundId}:${personaId}`;
   const mark = (k: string, on: boolean) => setAsking((s) => { const n = new Set(s); if (on) n.add(k); else n.delete(k); return n; });
 
-  const setAnswer = (roundId: string, personaId: string, a: { content?: string; error?: string }) =>
-    setRounds((rs) => rs.map((r) => (r.id === roundId ? { ...r, answers: { ...r.answers, [personaId]: { content: a.content ?? null, error: a.error ?? null } } } : r)));
+  const setAnswer = (roundId: string, personaId: string, a: { content?: string; sources?: ChatSource[]; error?: string }) =>
+    setRounds((rs) => rs.map((r) => (r.id === roundId ? { ...r, answers: { ...r.answers, [personaId]: { content: a.content ?? null, error: a.error ?? null, sources: a.sources ?? null } } } : r)));
 
   const answer = async (roundId: string, personaId: string) => {
     const k = key(roundId, personaId);
@@ -97,7 +97,11 @@ export function Panel({ projectId, members, people, initial }: {
                       </div>
                     </div>
                     {a?.content ? (
-                      <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-primary)", textWrap: "pretty", whiteSpace: "pre-wrap", animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>{a.content}</p>
+                      <>
+                        <p style={{ margin: 0, font: "var(--type-body-sm)", color: "var(--text-primary)", textWrap: "pretty", whiteSpace: "pre-wrap", animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>{a.content}</p>
+                        {/* Pushed to the card's foot, so the lines sit level across a row of answers. */}
+                        {a.sources?.length ? <div style={{ marginTop: "auto", paddingTop: 2 }}><ReplySources sources={a.sources} /></div> : null}
+                      </>
                     ) : a?.error || !asking.has(key(r.id, id)) ? (
                       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 8, font: "var(--type-body-sm)", color: "var(--text-secondary)" }}>
                         {a?.error ? <>{who.name.split(" ")[0]} couldn&apos;t answer: {a.error}</> : <>{who.name.split(" ")[0]} hasn&apos;t answered yet.</>}

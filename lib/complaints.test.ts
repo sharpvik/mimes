@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignerInput, collectQuotes, type Complaint, MAX_PER_PERSONA, painPointsSection, parseAssignments } from "./complaints";
+import { assignerInput, collectQuotes, type Complaint, MAX_PER_PERSONA, MAX_SOURCES, painPointsSection, parseAssignments, parseReply, resolveSources } from "./complaints";
 import type { PersonaRow } from "./data";
 import type { ProblemSeverity } from "./engine-types";
 
@@ -49,13 +49,32 @@ describe("parseAssignments", () => {
   const personas = [owner, ops, patient];
   const quotes = [quote("first"), quote("second"), quote("third")];
 
-  it("gives one quote to every persona it fits", () => {
+  it("gives a quote that fits several personas to just one of them", () => {
     const out = parseAssignments([{ quote: "Q2", personas: ["P1", "P2"] }], personas, quotes);
     expect(out).toEqual([
       { id: owner.id, complaints: [quotes[1]] },
-      { id: ops.id, complaints: [quotes[1]] },
+      { id: ops.id, complaints: [] },
       { id: patient.id, complaints: [] },
     ]);
+  });
+
+  it("shares quotes out among the personas they all fit, so no two tell the same story", () => {
+    const six = Array.from({ length: 6 }, (_, i) => quote(`q${i}`));
+    const out = parseAssignments(six.map((_, i) => ({ quote: `Q${i + 1}`, personas: ["P1", "P2", "P3"] })), personas, six);
+    expect(out.map((x) => x.complaints.length)).toEqual([2, 2, 2]);
+    const all = out.flatMap((x) => x.complaints.map((c) => c.quote));
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.length).toBe(6);
+  });
+
+  it("goes to the better fit when two personas have as many, and to the one with fewer otherwise", () => {
+    const out = parseAssignments([
+      { quote: "Q1", personas: ["P2", "P1"] }, // a tie at 0: P2 is the better fit
+      { quote: "Q2", personas: ["P2", "P1"] }, // P2 has one now: P1
+      { quote: "Q3", personas: ["P2"] }, // fits only P2
+    ], personas, quotes);
+    expect(out[0].complaints).toEqual([quotes[1]]);
+    expect(out[1].complaints).toEqual([quotes[0], quotes[2]]);
   });
 
   it("only attaches quotes to the personas it was given", () => {
@@ -75,11 +94,14 @@ describe("parseAssignments", () => {
     expect(parseAssignments([], personas, quotes).every((x) => Array.isArray(x.complaints) && !x.complaints.length)).toBe(true);
   });
 
-  it("keeps the engine's order, without repeats, up to the cap", () => {
-    const many = Array.from({ length: MAX_PER_PERSONA + 5 }, (_, i) => quote(`q${i}`));
+  it("keeps the engine's order, without repeats, and passes a full persona's extra quotes on", () => {
+    const many = Array.from({ length: MAX_PER_PERSONA + 3 }, (_, i) => quote(`q${i}`));
     const labels = many.map((_, i) => `Q${i + 1}`).reverse();
-    const out = parseAssignments([...labels, "Q1"].map((q) => ({ quote: q, personas: ["P1"] })), [owner], many);
+    // P1 alone for the first twelve, then P1 or P2: once P1 is full the rest go to P2.
+    const answers = [...labels, "Q1"].map((q) => ({ quote: q, personas: Number(q.slice(1)) > MAX_PER_PERSONA ? ["P1", "P2"] : ["P1"] }));
+    const out = parseAssignments(answers, [owner, ops], many);
     expect(out[0].complaints).toEqual(many.slice(0, MAX_PER_PERSONA));
+    expect(out[1].complaints).toEqual(many.slice(MAX_PER_PERSONA));
   });
 });
 
@@ -121,11 +143,49 @@ describe("painPointsSection", () => {
     expect(s).toContain("These happened to you");
     expect(s).toContain("in your own words");
     expect(s).toContain("never repeat them word for word");
-    expect(s).toContain("- (Revenue) A no-show leaves an hour that can't be sold again.");
+    expect(s).toContain("[1] (Revenue) A no-show leaves an hour that can't be sold again.");
   });
 
   it("puts the profile's pain points before the complaints", () => {
     const s = painPointsSection("Prose first.", [quote("then this")]);
     expect(s.indexOf("Prose first.")).toBeLessThan(s.indexOf("then this"));
+  });
+});
+
+describe("resolveSources", () => {
+  const own = [quote("one"), quote("two"), quote("three")];
+
+  it("maps the numbers a reply names to that persona's complaints, once each", () => {
+    expect(resolveSources([2, 2, 1], own)).toEqual([own[1], own[0]]);
+  });
+
+  it("never resolves a number to anything outside the persona's own list", () => {
+    // Out of range, zero, negative, fractional, a string that looks like a number, a made-up source.
+    const junk = [0, -1, 4, 99, 1.5, "1", null, { source_url: "https://evil.example" }];
+    expect(resolveSources(junk, own)).toEqual([]);
+    expect(resolveSources([1], [])).toEqual([]);
+    expect(resolveSources([1], null)).toEqual([]);
+  });
+
+  it("keeps at most a couple", () => {
+    expect(resolveSources([1, 2, 3], own)).toHaveLength(MAX_SOURCES);
+  });
+});
+
+describe("parseReply", () => {
+  it("reads what was said and the numbers named", () => {
+    expect(parseReply('{"reply":" It cost us twelve minutes. ","sources":[1]}')).toEqual({ text: "It cost us twelve minutes.", numbers: [1] });
+  });
+
+  it("treats missing or odd sources as none", () => {
+    expect(parseReply('{"reply":"Hi"}')).toEqual({ text: "Hi", numbers: [] });
+    expect(parseReply('{"reply":"Hi","sources":"1"}')).toEqual({ text: "Hi", numbers: [] });
+  });
+
+  it("is nothing when there's no reply to show: cut off, empty or not JSON", () => {
+    expect(parseReply('{"reply":"It cost us tw')).toBeUndefined();
+    expect(parseReply('{"reply":"  ","sources":[]}')).toBeUndefined();
+    expect(parseReply("null")).toBeUndefined();
+    expect(parseReply("Sure! Here's my answer")).toBeUndefined();
   });
 });

@@ -449,24 +449,29 @@ export interface MessageRow {
   role: "user" | "persona";
   content: string;
   attachments: AttachmentRow[];
+  /** The complaints from the web a persona's reply retold; null when none. */
+  sources: Complaint[] | null;
   created_at: Date;
 }
 
+/** No sources is null in the database, not an empty list. */
+const stored = (sources: Complaint[]) => (sources.length ? JSON.stringify(sources) : null);
+
 export async function listMessages(personaId: string) {
   return query<MessageRow>(
-    `SELECT m.id, m.role, m.content, ${attached("message_id", "m.id")} AS attachments, m.created_at
+    `SELECT m.id, m.role, m.content, ${attached("message_id", "m.id")} AS attachments, m.sources, m.created_at
      FROM interview_messages m WHERE m.persona_id = $1 ORDER BY m.id`,
     [personaId],
   );
 }
 
 /** Stores a message with the images sent along with it (already checked to be unclaimed). */
-export async function addMessage(personaId: string, role: MessageRow["role"], content: string, attachments: AttachmentRow[] = []) {
+export async function addMessage(personaId: string, role: MessageRow["role"], content: string, attachments: AttachmentRow[] = [], sources: Complaint[] = []) {
   return transaction(async (q) => {
     const [row] = await q<Omit<MessageRow, "attachments">>(
-      `INSERT INTO interview_messages (persona_id, role, content) VALUES ($1, $2, $3)
-       RETURNING id, role, content, created_at`,
-      [personaId, role, content],
+      `INSERT INTO interview_messages (persona_id, role, content, sources) VALUES ($1, $2, $3, $4)
+       RETURNING id, role, content, sources, created_at`,
+      [personaId, role, content, stored(sources)],
     );
     await claim(q, "message_id", row.id, attachments.map((a) => a.id));
     return { ...row, attachments };
@@ -510,7 +515,7 @@ export interface PanelRound {
   question: string;
   images: ImageView[];
   persona_ids: string[];
-  answers: Record<string, { content: string | null; error: string | null }>;
+  answers: Record<string, { content: string | null; error: string | null; sources?: Complaint[] | null }>;
 }
 
 export async function listPanelRounds(projectId: string): Promise<PanelRound[]> {
@@ -520,8 +525,8 @@ export async function listPanelRounds(projectId: string): Promise<PanelRound[]> 
      FROM panel_rounds r WHERE r.project_id = $1 ORDER BY r.id`,
     [projectId],
   );
-  const answers = await query<{ round_id: string; persona_id: string; content: string | null; error: string | null }>(
-    `SELECT a.round_id::text, a.persona_id, a.content, a.error FROM panel_answers a
+  const answers = await query<{ round_id: string; persona_id: string; content: string | null; error: string | null; sources: Complaint[] | null }>(
+    `SELECT a.round_id::text, a.persona_id, a.content, a.error, a.sources FROM panel_answers a
      JOIN panel_rounds r ON r.id = a.round_id WHERE r.project_id = $1`,
     [projectId],
   );
@@ -531,7 +536,7 @@ export async function listPanelRounds(projectId: string): Promise<PanelRound[]> 
     images: r.attachments.map(imageView),
     persona_ids: r.persona_ids,
     answers: Object.fromEntries(
-      answers.filter((a) => a.round_id === r.id).map((a) => [a.persona_id, { content: a.content, error: a.error }]),
+      answers.filter((a) => a.round_id === r.id).map((a) => [a.persona_id, { content: a.content, error: a.error, sources: a.sources }]),
     ),
   }));
 }
@@ -557,11 +562,11 @@ export async function getPanelRound(projectId: string, roundId: string) {
   );
 }
 
-export async function savePanelAnswer(roundId: string, personaId: string, result: { content: string } | { error: string }) {
+export async function savePanelAnswer(roundId: string, personaId: string, result: { content: string; sources: Complaint[] } | { error: string }) {
   await query(
-    `INSERT INTO panel_answers (round_id, persona_id, content, error) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (round_id, persona_id) DO UPDATE SET content = EXCLUDED.content, error = EXCLUDED.error`,
-    [roundId, personaId, "content" in result ? result.content : null, "error" in result ? result.error : null],
+    `INSERT INTO panel_answers (round_id, persona_id, content, error, sources) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (round_id, persona_id) DO UPDATE SET content = EXCLUDED.content, error = EXCLUDED.error, sources = EXCLUDED.sources`,
+    [roundId, personaId, "content" in result ? result.content : null, "error" in result ? result.error : null, "content" in result ? stored(result.sources) : null],
   );
 }
 

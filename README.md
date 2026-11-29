@@ -71,9 +71,12 @@ deploying, and skips the deploy if they fail.
 - `lib/action-points.ts`: reads each interview exchange and each finished panel round, after the
   response, and records or reinforces action points with their quotes.
 - `lib/complaint-runs.ts`, `lib/complaints.ts`: match the complaints the severity run found online to the
-  personas who'd say them about their own lives (several may share one), whenever a new score or new
+  personas who'd say them about their own lives (each quote goes to one persona, shared out evenly among those it fits), whenever a new score or new
   personas arrive. Each persona speaks from its matches in interviews and panels, retold in its own
-  words. Once it has a full profile, its Insights tab shows them under Pain points.
+  words. Once it has a full profile, its Insights tab shows them under Pain points. A reply says which
+  of them it retold (`{ reply, sources }` from the same call); they're stored with the message and
+  shown under it as "Based on a real complaint" with a link to the page (`ReplySources` in
+  `components/ds/chat.tsx`).
 - Every model call logs its tokens (input, cached, output, reasoning) to the `ai_usage` table.
 - `lib/data.ts`, `lib/db.ts`: Postgres access. The schema lives in `migrations/`.
 - `lib/storage.ts`, `lib/portraits.ts`, `lib/logos.ts`: the bucket, OpenAI portraits, project logos.

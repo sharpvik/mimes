@@ -9,6 +9,7 @@ import { deleteAbandonedAttachments, MAX_IMAGES, saveAttachment } from "@/lib/at
 import { analyzeProject, EngineError } from "@/lib/engine";
 import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
 import { matchMissingComplaints } from "@/lib/complaint-runs";
+import type { Complaint } from "@/lib/complaints";
 import { ChatError, compactInterview, interviewOpener, interviewReply, panelReply } from "@/lib/interviews";
 import { portraitsEnabled, runPortraits } from "@/lib/portraits";
 import { runFullProfile, runSegments, runSeverity } from "@/lib/runs";
@@ -171,12 +172,12 @@ async function pickedImages(projectId: string, sent: unknown): Promise<{ images?
 
 // Interviews
 
-export type ChatMessageView = { id: string; role: data.MessageRow["role"]; content: string; images: data.ImageView[] };
+export type ChatMessageView = { id: string; role: data.MessageRow["role"]; content: string; images: data.ImageView[]; sources: Complaint[] };
 export type ChatResult = { messages?: ChatMessageView[]; error?: string };
 
 const chatMessage = (e: unknown) => (e instanceof ChatError ? e.message : "Something went wrong. Try again.");
 
-const messageView = (m: data.MessageRow): ChatMessageView => ({ id: m.id, role: m.role, content: m.content, images: m.attachments.map(data.imageView) });
+const messageView = (m: data.MessageRow): ChatMessageView => ({ id: m.id, role: m.role, content: m.content, images: m.attachments.map(data.imageView), sources: m.sources ?? [] });
 
 /** The persona's opening line, once, for an interview with no messages yet. */
 export async function startInterviewAction(projectId: string, personaId: string): Promise<ChatResult> {
@@ -199,9 +200,9 @@ export async function sendInterviewMessageAction(projectId: string, personaId: s
   try {
     const reply = await interviewReply(projectId, personaId, message, images);
     const asked = await data.addMessage(personaId, "user", message, images);
-    const answered = await data.addMessage(personaId, "persona", reply);
+    const answered = await data.addMessage(personaId, "persona", reply.text, [], reply.sources);
     after(async () => {
-      await pointsFromInterview(projectId, personaId, message, images, reply, answered.id);
+      await pointsFromInterview(projectId, personaId, message, images, reply.text, answered.id);
       await compactInterview(projectId, personaId);
     });
     return { messages: [messageView(asked), messageView(answered)] };
@@ -245,12 +246,13 @@ export async function answerPanelAction(
   projectId: string,
   roundId: string,
   personaId: string,
-): Promise<{ content?: string; error?: string }> {
+): Promise<{ content?: string; sources?: Complaint[]; error?: string }> {
   const round = await data.getPanelRound(projectId, roundId);
   if (!round || !round.persona_ids.includes(personaId)) return { error: "That question no longer exists." };
-  let result: { content: string } | { error: string };
+  let result: { content: string; sources: Complaint[] } | { error: string };
   try {
-    result = { content: await panelReply(projectId, personaId, round) };
+    const reply = await panelReply(projectId, personaId, round);
+    result = { content: reply.text, sources: reply.sources };
   } catch (e) {
     result = { error: chatMessage(e) };
   }

@@ -7,17 +7,17 @@ import * as data from "./data";
 import { CHAT_MODEL, usageOf } from "./interviews";
 
 // Matches the complaints the severity run found online to the personas who
-// would say them about their own lives, so interviews and panels draw on
-// them. Runs whenever either side changes: a new severity score, or new
+// would say them about their own lives, one persona per quote, so interviews
+// and panels draw on them without two personas telling the same story. Runs whenever either side changes: a new severity score, or new
 // personas. A failure costs the persona its quotes, never the run that
 // triggered it.
 
 // Telling a patient's complaint from a clinic owner's is a judgement call.
 const ASSIGN_REASONING: ReasoningEffort = "low";
 
-const INSTRUCTIONS = `You help a startup founder prepare customer interviews. You get the personas the founder will interview and quotes from real people online complaining about the problem the product addresses. Decide which personas each quote belongs to: the people who could have written it about their own life or work.
+const INSTRUCTIONS = `You help a startup founder prepare customer interviews. You get the personas the founder will interview and quotes from real people online complaining about the problem the product addresses. For each quote, name the personas who could have written it about their own life or work.
 
-- A quote can belong to several personas, or to none. Leave out quotes that fit nobody.
+- List everyone a quote fits, the best fit first. Each quote ends up with just one of them, so only list people it really fits. Leave out quotes that fit nobody.
 - Match on whose problem it is. A clinic owner's lost revenue is not a patient's complaint; a patient's long wait is not a software reseller's.
 - Only take quotes that describe the pain itself: what goes wrong, what it costs, what it takes to cope. Leave out vendor copy and product descriptions ("X fills cancelled slots automatically"), praise for a product that solved it, and advice addressed to the reader ("Treat every no-show as…").
 - Return only the quotes you assign.`;

@@ -206,5 +206,7 @@ a:hover { color: var(--accent-pressed); text-decoration: underline; text-underli
   .persona-hero-actions { align-items: flex-start !important; }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* Messages, answers and opened quotes appear in place instead of rising in. */
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
   .sidebar, .sidebar[data-open], .sidebar-scrim { transition: none; }
 }

@@ -7,32 +7,82 @@ import { IconButton } from "./IconButton";
 import { PersonaAvatar } from "./PersonaAvatar";
 
 export type ChatImage = { id: string; url: string; width: number; height: number };
+/** A real complaint from the web that a persona's reply retells. */
+export type ChatSource = { quote: string; theme: string; source_url: string; source_platform: string };
 
-export function ChatMessage({ role = "persona", name, src, children, images = [], time, showAvatar = true }: {
+export function ChatMessage({ role = "persona", name, src, children, images = [], sources = [], time, showAvatar = true }: {
   role?: "persona" | "user";
   name?: string;
   src?: string;
   children: ReactNode;
   images?: ChatImage[];
+  sources?: ChatSource[];
   time?: string;
   showAvatar?: boolean;
 }) {
   const me = role === "user";
+  const width = "min(560px, 78%)";
   return (
-    <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexDirection: me ? "row-reverse" : "row", animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>
-      {!me && (showAvatar ? <PersonaAvatar name={name || ""} src={src} size={32} /> : <span style={{ width: 32, flexShrink: 0 }} />)}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: me ? "flex-end" : "flex-start", maxWidth: "min(560px, 78%)" }}>
-        {!me && showAvatar && name && <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)", paddingLeft: 4 }}>{name}</span>}
-        {images.length > 0 && <ChatImages images={images} align={me ? "end" : "start"} />}
-        {children !== "" && children != null && (
-          <div style={{ padding: "11px 16px", borderRadius: 20, borderBottomLeftRadius: me ? 20 : 6, borderBottomRightRadius: me ? 6 : 20,
-            background: me ? "var(--accent)" : "var(--surface-card)", color: me ? "var(--text-on-accent)" : "var(--text-primary)",
-            border: me ? "none" : "1px solid var(--border-subtle)", boxShadow: me ? "none" : "var(--shadow-1)", font: "var(--type-body)", textWrap: "pretty", whiteSpace: "pre-wrap" }}>
-            {children}
-          </div>
-        )}
-        {time && <span style={{ font: "var(--type-meta)", color: "var(--text-disabled)", padding: "0 4px" }}>{time}</span>}
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexDirection: me ? "row-reverse" : "row" }}>
+        {!me && (showAvatar ? <PersonaAvatar name={name || ""} src={src} size={32} /> : <span style={{ width: 32, flexShrink: 0 }} />)}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: me ? "flex-end" : "flex-start", maxWidth: width }}>
+          {!me && showAvatar && name && <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)", paddingLeft: 4 }}>{name}</span>}
+          {images.length > 0 && <ChatImages images={images} align={me ? "end" : "start"} />}
+          {children !== "" && children != null && (
+            <div style={{ padding: "11px 16px", borderRadius: 20, borderBottomLeftRadius: me ? 20 : 6, borderBottomRightRadius: me ? 6 : 20,
+              background: me ? "var(--accent)" : "var(--surface-card)", color: me ? "var(--text-on-accent)" : "var(--text-primary)",
+              border: me ? "none" : "1px solid var(--border-subtle)", boxShadow: me ? "none" : "var(--shadow-1)", font: "var(--type-body)", textWrap: "pretty", whiteSpace: "pre-wrap" }}>
+              {children}
+            </div>
+          )}
+          {time && <span style={{ font: "var(--type-meta)", color: "var(--text-disabled)", padding: "0 4px" }}>{time}</span>}
+        </div>
       </div>
+      {/* Below the row, not in it: the avatar stays by the bubble when the complaints are opened. Indented past the avatar. */}
+      {sources.length > 0 && <div style={{ paddingLeft: 48, maxWidth: `calc(${width} + 42px)` }}><ReplySources sources={sources} /></div>}
+    </div>
+  );
+}
+
+/**
+ * Says a reply is based on real complaints and links where they were found.
+ * The words open the complaints as they were written, so the founder can
+ * compare them with what the persona made of them.
+ */
+export function ReplySources({ sources }: { sources: ChatSource[] }) {
+  const [open, setOpen] = useState(false);
+  if (!sources.length) return null;
+  // One link per page: two complaints from the same article don't need two.
+  const pages = sources.filter((s, i) => sources.findIndex((x) => x.source_url === s.source_url) === i);
+  const link = (s: ChatSource) => (
+    <a href={s.source_url} target="_blank" rel="noopener noreferrer nofollow" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--text-secondary)", fontWeight: 500 }}>
+      {s.source_platform}
+      <Icon name="arrow-up-right" size={12} />
+    </a>
+  );
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, font: "var(--type-caption)", color: "var(--text-tertiary)" }}>
+      <div style={{ display: "flex", alignItems: "center", columnGap: 12, rowGap: 4, flexWrap: "wrap" }}>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
+          style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: 0, border: "none", background: "none", font: "inherit", color: "inherit", cursor: "pointer", borderRadius: 4 }}>
+          <Icon name="quote" size={12} color="var(--accent)" />
+          {sources.length === 1 ? "Based on a real complaint" : `Based on ${sources.length} real complaints`}
+          <Icon name="chevron-down" size={12} style={{ transform: open ? "rotate(180deg)" : "none", transition: "transform var(--dur-fast) var(--ease-out)" }} />
+        </button>
+        {pages.map((s) => <span key={s.source_url}>{link(s)}</span>)}
+      </div>
+      {open && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>
+          {sources.map((s) => (
+            <div key={s.quote} style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 12, borderLeft: "2px solid var(--border-strong)" }}>
+              <span style={{ font: "400 13px/19px var(--font-sans)", color: "var(--text-secondary)", textWrap: "pretty" }}>&ldquo;{s.quote}&rdquo;</span>
+              {/* With more than one page, each complaint says which it's from. */}
+              <span>{s.theme}{pages.length > 1 && <>, on {link(s)}</>}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
