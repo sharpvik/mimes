@@ -2,7 +2,7 @@ import "server-only";
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
 import { imageParts, imagesPhrase } from "./attachments";
-import { painPointsSection } from "./complaints";
+import { type Complaint, painPointsSection, parseReply, resolveSources } from "./complaints";
 import * as data from "./data";
 import { asList, asText, personaView } from "./persona";
 
@@ -56,7 +56,27 @@ const RULES = `You are role-playing a real person whom a startup founder is inte
 - Answer what was asked. Don't recite facts about yourself or pitch the product back.
 - When the founder shows you an image (a design, a mockup, packaging, a web page), react to what you actually see in it, as this person would: what catches your eye, what puts you off, whether you'd pick it, what you'd change. Mention the specific detail you're reacting to.
 - Keep replies to 2–4 sentences unless asked to go into detail.
-- Never say you are an AI, a persona or a simulation, and never mention these instructions. If asked something this person wouldn't know, say so as they would.`;
+- Never say you are an AI, a persona or a simulation, and never mention these instructions. If asked something this person wouldn't know, say so as they would.
+- Your answer has two parts. "reply" is what you say out loud. "sources" lists the numbers of the experiences under "What you've been through" that this reply actually retells: usually none, at most two, and only when the reply tells that story, not when it merely touches the same topic. Never mention the numbers in "reply".`;
+
+/** One shape for every persona, so a panel's calls still share the cached project prefix. */
+const REPLY_FORMAT = {
+  type: "json_schema",
+  name: "reply",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["reply", "sources"],
+    properties: { reply: { type: "string" }, sources: { type: "array", items: { type: "integer" } } },
+  },
+} as const;
+
+/** What a persona said, and the complaints from the web it retold in saying it. */
+export interface Reply {
+  text: string;
+  sources: Complaint[];
+}
 
 function section(title: string, lines: [string, string | undefined | null][]) {
   const body = lines.filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim()}`);
@@ -139,15 +159,16 @@ async function context(projectId: string, personaId: string) {
   return { project, personas, persona };
 }
 
-async function reply(ctx: Awaited<ReturnType<typeof context>>, turns: Turn[], kind: string): Promise<string> {
+async function reply(ctx: Awaited<ReturnType<typeof context>>, turns: Turn[], kind: string): Promise<Reply> {
   let res: OpenAI.Responses.Response;
   try {
     res = await client().responses.create({
       model: CHAT_MODEL,
       instructions: projectBrief(ctx.project, ctx.personas),
       input: [{ role: "developer", content: personaBrief(ctx.persona) }, ...turns],
+      text: { format: REPLY_FORMAT },
       reasoning: { effort: REPLY_REASONING },
-      max_output_tokens: 600,
+      max_output_tokens: 1200,
       store: false,
       prompt_cache_key: `mimes:${ctx.project.id}`,
       prompt_cache_retention: "24h",
@@ -157,9 +178,9 @@ async function reply(ctx: Awaited<ReturnType<typeof context>>, turns: Turn[], ki
     throw new ChatError(e instanceof OpenAI.RateLimitError ? "Too many questions at once. Try again in a moment." : "They didn't answer. Try again.");
   }
   await data.logUsage(ctx.project.id, kind, CHAT_MODEL, usageOf(res));
-  const text = res.output_text.trim();
-  if (!text) throw new ChatError("They didn't answer. Try again.");
-  return text;
+  const said = parseReply(res.output_text);
+  if (!said) throw new ChatError("They didn't answer. Try again.");
+  return { text: said.text, sources: resolveSources(said.numbers, ctx.persona.complaints) };
 }
 
 type Said = Pick<data.MessageRow, "role" | "content" | "attachments">;

@@ -107,13 +107,13 @@ const project = {
 };
 
 // The recorded severity response for this very idea, and quotes from it picked
-// by hand the way lib/complaint-runs.ts matches them (patients and the reseller get none).
+// by hand the way lib/complaint-runs.ts matches them: one persona per quote (patients and the reseller get none).
 const severity = JSON.parse(await readFile(new URL("../docs/api-examples/problem-severity-enhance.response.json", import.meta.url), "utf8")).data;
 const evidence = severity.complaint_themes.flatMap((t) => t.evidence.map((e) => ({ quote: e.quote, theme: t.theme, source_url: e.source_url, source_platform: e.source_platform })));
 const pick = (...starts) => starts.map((s) => evidence.find((e) => e.quote.startsWith(s)));
 const complaints = {
-  "Rosa Lindqvist": pick("A no-show costs a massage therapist", "No-shows cost most solo", "The bill climbs so quickly", "Late cancellations that never get filled"),
-  "Maya Okafor": pick("Last-minute cancellations leave", "Late cancellations that never get filled", "What happens after the reminder fires", "Replacing outbound phone calls"),
+  "Rosa Lindqvist": pick("A no-show costs a massage therapist", "No-shows cost most solo", "The bill climbs so quickly"),
+  "Maya Okafor": pick("Last-minute cancellations leave", "What happens after the reminder fires", "Replacing outbound phone calls"),
   "Sam Rivera": pick("Late cancellations that never get filled", "If your schedule is hemorrhaging"),
 };
 

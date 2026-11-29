@@ -6,7 +6,7 @@ import { sendInterviewMessageAction, startInterviewAction, type ChatResult } fro
 import { useToast } from "@/components/app/toast";
 import { uploadImage } from "@/components/app/upload-image";
 import { Button } from "@/components/ds/Button";
-import { ChatMessage, Composer, TypingIndicator, type ChatImage } from "@/components/ds/chat";
+import { ChatMessage, Composer, TypingIndicator, type ChatImage, type ChatSource } from "@/components/ds/chat";
 import { Icon } from "@/components/ds/Icon";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import type { PersonaView } from "@/lib/persona";
@@ -16,6 +16,7 @@ interface Msg {
   role: "user" | "persona";
   content: string;
   images: ChatImage[];
+  sources: ChatSource[];
   pending?: boolean;
 }
 
@@ -64,7 +65,7 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
 
   const send = async (text: string, images: ChatImage[]) => {
     const pendingId = "pending-" + Date.now();
-    setMsgs((m) => [...m, { id: pendingId, role: "user", content: text, images, pending: true }]);
+    setMsgs((m) => [...m, { id: pendingId, role: "user", content: text, images, sources: [], pending: true }]);
     setTyping(true);
     const res = await sendInterviewMessageAction(projectId, p.id, text, images.map((i) => i.id));
     if (apply(res, pendingId)) return true;
@@ -87,7 +88,7 @@ export function Interview({ projectId, persona: p, initial, suggestions }: {
       </div>
       <div ref={scroller} style={{ flex: 1, overflowY: "auto", padding: "24px 4px", display: "flex", flexDirection: "column", gap: 14 }}>
         {msgs.map((m, i) => (
-          <ChatMessage key={m.id} role={m.role} name={p.name} src={p.portraitUrl} showAvatar={m.role === "persona" && (i === 0 || msgs[i - 1].role !== "persona")} images={m.images}>
+          <ChatMessage key={m.id} role={m.role} name={p.name} src={p.portraitUrl} showAvatar={m.role === "persona" && (i === 0 || msgs[i - 1].role !== "persona")} images={m.images} sources={m.sources}>
             {m.content}
           </ChatMessage>
         ))}
