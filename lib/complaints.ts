@@ -107,29 +107,42 @@ export type Assignment = { quote: string; personas: string[] };
  * Gives each quote to one persona. The model names everyone a quote fits,
  * best fit first; among them it goes to whoever has the fewest so far, so
  * personas with the same problem share the quotes out instead of all telling
- * the same story on a panel. Every persona gets a list, empty when nothing
- * fit, so "matched, none fit" reads differently from "not matched yet"
- * (null). Labels the model wasn't shown are dropped, whatever the schema promised.
+ * the same story on a panel. Two things come before that sharing:
+ * - a persona that already holds a quote keeps it while it still fits, so a
+ *   later match (after a full profile, say) doesn't hand a story one persona
+ *   has told to another;
+ * - quotes with fewer takers are placed first, so a persona whose only
+ *   quotes are shared ones isn't left with none.
+ * Every persona gets a list, empty when nothing fit, so "matched, none fit"
+ * reads differently from "not matched yet" (null). Labels the model wasn't
+ * shown are dropped, whatever the schema promised.
  */
 export function parseAssignments(assignments: Assignment[], personas: PersonaRow[], quotes: Complaint[]) {
   const byLabel = new Map(personas.map((p, i) => [personaLabel(i), p.id]));
   const quoteAt = new Map(quotes.map((q, i) => [quoteLabel(i), i]));
-  // Who each quote fits, by quote: a quote named twice keeps its first answer.
+  // Who each quote fits. A quote the model names twice fits everyone named either time.
   const fits = new Map<number, string[]>();
   for (const a of assignments) {
     const qi = quoteAt.get(a.quote);
-    const ids = [...new Set(a.personas.flatMap((label) => byLabel.get(label) ?? []))];
-    if (qi !== undefined && ids.length && !fits.has(qi)) fits.set(qi, ids);
+    if (qi === undefined) continue;
+    const ids = a.personas.flatMap((label) => byLabel.get(label) ?? []);
+    fits.set(qi, [...new Set([...(fits.get(qi) ?? []), ...ids])]);
   }
-  const picked = new Map<string, Complaint[]>(personas.map((p) => [p.id, []]));
-  // In the engine's order: themes first, as it ranked them.
-  for (const qi of [...fits.keys()].sort((x, y) => x - y)) {
-    const open = fits.get(qi)!.filter((id) => picked.get(id)!.length < MAX_PER_PERSONA);
+  const holds = (p: PersonaRow, q: Complaint) => !!p.complaints?.some((c) => c.quote === q.quote);
+  const takers = [...fits].flatMap(([qi, ids]) => {
+    const holders = ids.filter((id) => holds(personas.find((p) => p.id === id)!, quotes[qi]));
+    const among = holders.length ? holders : ids;
+    return among.length ? [{ qi, among }] : [];
+  });
+  const picked = new Map<string, number[]>(personas.map((p) => [p.id, []]));
+  for (const { qi, among } of takers.sort((x, y) => x.among.length - y.among.length || x.qi - y.qi)) {
+    const open = among.filter((id) => picked.get(id)!.length < MAX_PER_PERSONA);
     // The first of the least loaded: a tie goes to the better fit.
     const to = open.reduce<string | undefined>((best, id) => (best === undefined || picked.get(id)!.length < picked.get(best)!.length ? id : best), undefined);
-    if (to) picked.get(to)!.push(quotes[qi]);
+    if (to) picked.get(to)!.push(qi);
   }
-  return personas.map((p) => ({ id: p.id, complaints: picked.get(p.id)! }));
+  // In the engine's order: themes first, as it ranked them.
+  return personas.map((p) => ({ id: p.id, complaints: picked.get(p.id)!.sort((x, y) => x - y).map((qi) => quotes[qi]) }));
 }
 
 /**
@@ -153,15 +166,28 @@ export function painPointsSection(analysis: string | null | undefined, complaint
   ].filter(Boolean).join("\n");
 }
 
-/** What a persona's reply call returns: what they said, and the numbers of the experiences they retold. */
+// What was said so far in an answer cut off mid-JSON: the "reply" string up to its last whole character.
+const cutOff = /^\s*\{\s*"reply"\s*:\s*"((?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*)/;
+
+/**
+ * What a persona's reply call returns: what they said, and the numbers of the
+ * experiences they retold. An answer cut off by the token limit keeps the
+ * words that made it out, without sources, as a plain-text answer would.
+ */
 export function parseReply(output: string): { text: string; numbers: unknown[] } | undefined {
+  let said: unknown;
+  let numbers: unknown = [];
   try {
-    const o = JSON.parse(output) as { reply?: unknown; sources?: unknown };
-    const text = typeof o?.reply === "string" ? o.reply.trim() : "";
-    return text ? { text, numbers: Array.isArray(o.sources) ? o.sources : [] } : undefined;
+    const o = JSON.parse(output) as { reply?: unknown; sources?: unknown } | null;
+    said = o?.reply;
+    numbers = o?.sources;
   } catch {
-    return undefined;
+    const m = output.match(cutOff);
+    // The pattern only matches whole escapes, so this parses.
+    said = m ? JSON.parse(`"${m[1]}"`) : undefined;
   }
+  const text = typeof said === "string" ? said.trim() : "";
+  return text ? { text, numbers: Array.isArray(numbers) ? numbers : [] } : undefined;
 }
 
 /**

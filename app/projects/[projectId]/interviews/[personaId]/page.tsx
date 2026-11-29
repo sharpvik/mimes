@@ -36,7 +36,7 @@ async function Load({ params }: Pick<PageProps<"/projects/[projectId]/interviews
     <Interview
       projectId={p.id}
       persona={personaView(row)}
-      initial={messages.map((m) => ({ id: m.id, role: m.role, content: m.content, images: m.attachments.map(data.imageView), sources: m.sources ?? [] }))}
+      initial={messages.map(data.messageView)}
       suggestions={focus.map((f) => SUGGESTIONS[f]).filter(Boolean).slice(0, 3)}
     />
   );

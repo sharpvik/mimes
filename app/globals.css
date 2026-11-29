@@ -206,7 +206,8 @@ a:hover { color: var(--accent-pressed); text-decoration: underline; text-underli
   .persona-hero-actions { align-items: flex-start !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Messages, answers and opened quotes appear in place instead of rising in. */
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+  /* Messages, answers and opened quotes appear in place instead of moving in. The typing dots keep going: they're the only sign an answer is on its way. */
+  @keyframes mimes-rise { from { opacity: 1 } to { opacity: 1 } }
+  @keyframes mimes-pop { from { opacity: 1 } to { opacity: 1 } }
   .sidebar, .sidebar[data-open], .sidebar-scrim { transition: none; }
 }

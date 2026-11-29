@@ -172,12 +172,9 @@ async function pickedImages(projectId: string, sent: unknown): Promise<{ images?
 
 // Interviews
 
-export type ChatMessageView = { id: string; role: data.MessageRow["role"]; content: string; images: data.ImageView[]; sources: Complaint[] };
-export type ChatResult = { messages?: ChatMessageView[]; error?: string };
+export type ChatResult = { messages?: data.MessageView[]; error?: string };
 
 const chatMessage = (e: unknown) => (e instanceof ChatError ? e.message : "Something went wrong. Try again.");
-
-const messageView = (m: data.MessageRow): ChatMessageView => ({ id: m.id, role: m.role, content: m.content, images: m.attachments.map(data.imageView), sources: m.sources ?? [] });
 
 /** The persona's opening line, once, for an interview with no messages yet. */
 export async function startInterviewAction(projectId: string, personaId: string): Promise<ChatResult> {
@@ -185,7 +182,7 @@ export async function startInterviewAction(projectId: string, personaId: string)
   if ((await data.listMessages(personaId)).length) return { messages: [] };
   try {
     const reply = await interviewOpener(projectId, personaId);
-    return { messages: [messageView(await data.addMessage(personaId, "persona", reply))] };
+    return { messages: [data.messageView(await data.addMessage(personaId, "persona", reply.text, [], reply.sources))] };
   } catch (e) {
     return { error: chatMessage(e) };
   }
@@ -205,7 +202,7 @@ export async function sendInterviewMessageAction(projectId: string, personaId: s
       await pointsFromInterview(projectId, personaId, message, images, reply.text, answered.id);
       await compactInterview(projectId, personaId);
     });
-    return { messages: [messageView(asked), messageView(answered)] };
+    return { messages: [data.messageView(asked), data.messageView(answered)] };
   } catch (e) {
     return { error: chatMessage(e) };
   }

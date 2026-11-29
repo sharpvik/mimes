@@ -67,14 +67,46 @@ describe("parseAssignments", () => {
     expect(all.length).toBe(6);
   });
 
-  it("goes to the better fit when two personas have as many, and to the one with fewer otherwise", () => {
-    const out = parseAssignments([
-      { quote: "Q1", personas: ["P2", "P1"] }, // a tie at 0: P2 is the better fit
-      { quote: "Q2", personas: ["P2", "P1"] }, // P2 has one now: P1
-      { quote: "Q3", personas: ["P2"] }, // fits only P2
-    ], personas, quotes);
+  it("goes to the better fit when two personas have as many", () => {
+    const out = parseAssignments([{ quote: "Q1", personas: ["P2", "P1"] }, { quote: "Q2", personas: ["P2", "P1"] }], personas, quotes);
+    expect(out[1].complaints).toEqual([quotes[0]]);
     expect(out[0].complaints).toEqual([quotes[1]]);
-    expect(out[1].complaints).toEqual([quotes[0], quotes[2]]);
+  });
+
+  it("places a persona's own quotes first, so one with only shared quotes isn't left short", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => quote(`q${i}`));
+    // Q1 and Q2 fit both; the other eight fit only P1. P2 gets both shared ones.
+    const out = parseAssignments(ten.map((_, i) => ({ quote: `Q${i + 1}`, personas: i < 2 ? ["P1", "P2"] : ["P1"] })), personas, ten);
+    expect(out[0].complaints).toEqual(ten.slice(2));
+    expect(out[1].complaints).toEqual(ten.slice(0, 2));
+  });
+
+  it("leaves a quote with the persona who already has it, while it still fits", () => {
+    // Rosa has told "second" in an interview. A later match would give it to Maya (fewer quotes): it stays with Rosa.
+    const rosa = { ...owner, complaints: [quotes[0], quotes[1]] };
+    const maya = { ...ops, complaints: [] };
+    const again = [{ quote: "Q1", personas: ["P1"] }, { quote: "Q2", personas: ["P2", "P1"] }, { quote: "Q3", personas: ["P2", "P1"] }];
+    const out = parseAssignments(again, [rosa, maya, patient], quotes);
+    expect(out[0].complaints).toEqual([quotes[0], quotes[1]]);
+    expect(out[1].complaints).toEqual([quotes[2]]);
+    // No longer fits her: it moves on.
+    const moved = parseAssignments([{ quote: "Q2", personas: ["P2"] }], [rosa, maya, patient], quotes);
+    expect(moved[0].complaints).toEqual([]);
+    expect(moved[1].complaints).toEqual([quotes[1]]);
+  });
+
+  it("shares out quotes that several personas held under the old rule", () => {
+    const four = Array.from({ length: 4 }, (_, i) => quote(`q${i}`));
+    const both = [{ ...owner, complaints: four }, { ...ops, complaints: four }];
+    const out = parseAssignments(four.map((_, i) => ({ quote: `Q${i + 1}`, personas: ["P1", "P2"] })), both, four);
+    expect(out.map((x) => x.complaints.length)).toEqual([2, 2]);
+    expect(new Set(out.flatMap((x) => x.complaints.map((c) => c.quote))).size).toBe(4);
+  });
+
+  it("counts everyone named for a quote the model lists twice", () => {
+    const out = parseAssignments([{ quote: "Q1", personas: ["P1"] }, { quote: "Q2", personas: ["P1"] }, { quote: "Q2", personas: ["P2"] }], personas, quotes);
+    expect(out[0].complaints).toEqual([quotes[0]]);
+    expect(out[1].complaints).toEqual([quotes[1]]);
   });
 
   it("only attaches quotes to the personas it was given", () => {
@@ -182,8 +214,15 @@ describe("parseReply", () => {
     expect(parseReply('{"reply":"Hi","sources":"1"}')).toEqual({ text: "Hi", numbers: [] });
   });
 
-  it("is nothing when there's no reply to show: cut off, empty or not JSON", () => {
-    expect(parseReply('{"reply":"It cost us tw')).toBeUndefined();
+  it("keeps what made it out of an answer cut off by the token limit, without sources", () => {
+    expect(parseReply('{"reply":"It cost us tw')).toEqual({ text: "It cost us tw", numbers: [] });
+    expect(parseReply('{"reply":"She said \\"no\\" and then\\n\\u00e9t\\u00')).toEqual({ text: 'She said "no" and then\nét', numbers: [] });
+    expect(parseReply('{"reply":"Half an escape \\')).toEqual({ text: "Half an escape", numbers: [] });
+    expect(parseReply('{"reply":"All of it.","sources":[1,')).toEqual({ text: "All of it.", numbers: [] });
+  });
+
+  it("is nothing when there's no reply to show: empty or not JSON", () => {
+    expect(parseReply('{"reply":"')).toBeUndefined();
     expect(parseReply('{"reply":"  ","sources":[]}')).toBeUndefined();
     expect(parseReply("null")).toBeUndefined();
     expect(parseReply("Sure! Here's my answer")).toBeUndefined();

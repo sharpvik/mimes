@@ -168,7 +168,7 @@ async function reply(ctx: Awaited<ReturnType<typeof context>>, turns: Turn[], ki
       input: [{ role: "developer", content: personaBrief(ctx.persona) }, ...turns],
       text: { format: REPLY_FORMAT },
       reasoning: { effort: REPLY_REASONING },
-      max_output_tokens: 800,
+      max_output_tokens: 1200,
       store: false,
       prompt_cache_key: `mimes:${ctx.project.id}`,
       prompt_cache_retention: "24h",
@@ -178,7 +178,6 @@ async function reply(ctx: Awaited<ReturnType<typeof context>>, turns: Turn[], ki
     throw new ChatError(e instanceof OpenAI.RateLimitError ? "Too many questions at once. Try again in a moment." : "They didn't answer. Try again.");
   }
   await data.logUsage(ctx.project.id, kind, CHAT_MODEL, usageOf(res));
-  // An answer cut off mid-JSON doesn't parse either.
   const said = parseReply(res.output_text);
   if (!said) throw new ChatError("They didn't answer. Try again.");
   return { text: said.text, sources: resolveSources(said.numbers, ctx.persona.complaints) };
@@ -217,7 +216,7 @@ async function asTurns(messages: Said[]): Promise<Turn[]> {
 /** The persona's first words when an interview opens. */
 export async function interviewOpener(projectId: string, personaId: string) {
   const ctx = await context(projectId, personaId);
-  return (await reply(ctx, [{ role: "developer", content: "The founder has just joined the call. Greet them and introduce yourself in two or three sentences." }], "interview")).text;
+  return reply(ctx, [{ role: "developer", content: "The founder has just joined the call. Greet them and introduce yourself in two or three sentences." }], "interview");
 }
 
 /** The persona's answer to the next question and the images sent with it, given the summary and the recent turns. */

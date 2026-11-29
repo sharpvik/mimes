@@ -5,6 +5,7 @@ import { Chip } from "./Chip";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { PersonaAvatar } from "./PersonaAvatar";
+import { QuoteBlock, SourceLink } from "./Quote";
 
 export type ChatImage = { id: string; url: string; width: number; height: number };
 /** A real complaint from the web that a persona's reply retells. */
@@ -56,10 +57,10 @@ export function ReplySources({ sources }: { sources: ChatSource[] }) {
   // One link per page: two complaints from the same article don't need two.
   const pages = sources.filter((s, i) => sources.findIndex((x) => x.source_url === s.source_url) === i);
   const link = (s: ChatSource) => (
-    <a href={s.source_url} target="_blank" rel="noopener noreferrer nofollow" style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--text-secondary)", fontWeight: 500 }}>
+    <SourceLink href={s.source_url} style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "var(--text-secondary)", fontWeight: 500 }}>
       {s.source_platform}
       <Icon name="arrow-up-right" size={12} />
-    </a>
+    </SourceLink>
   );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, font: "var(--type-caption)", color: "var(--text-tertiary)" }}>
@@ -74,13 +75,8 @@ export function ReplySources({ sources }: { sources: ChatSource[] }) {
       </div>
       {open && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, animation: "mimes-rise var(--dur-base) var(--ease-out)" }}>
-          {sources.map((s) => (
-            <div key={s.quote} style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 12, borderLeft: "2px solid var(--border-strong)" }}>
-              <span style={{ font: "400 13px/19px var(--font-sans)", color: "var(--text-secondary)", textWrap: "pretty" }}>&ldquo;{s.quote}&rdquo;</span>
-              {/* With more than one page, each complaint says which it's from. */}
-              <span>{s.theme}{pages.length > 1 && <>, on {link(s)}</>}</span>
-            </div>
-          ))}
+          {/* With more than one page, each complaint says which it's from. */}
+          {sources.map((s) => <QuoteBlock key={s.quote} small caption={<>{s.theme}{pages.length > 1 && <>, on {link(s)}</>}</>}>{s.quote}</QuoteBlock>)}
         </div>
       )}
     </div>

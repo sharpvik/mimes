@@ -312,15 +312,18 @@ export async function failFullRun(personaId: string, error: string) {
 
 /**
  * Claims a match for a project with a score and personas never matched to it
- * (scored before matching existed, or the last match failed). False when
- * there's nothing to match, or a match started in the last few minutes.
+ * (scored before matching existed, or the last match failed), or with a quote
+ * two personas share (matched when a quote went to everyone it fit). False
+ * when there's nothing to match, or a match started in the last few minutes.
  */
 export async function claimComplaintsMatch(projectId: string): Promise<boolean> {
   if (!isUuid(projectId)) return false;
   const row = await one<{ id: string }>(
     `UPDATE projects SET complaints_started_at = now()
      WHERE id = $1 AND severity IS NOT NULL
-       AND EXISTS (SELECT 1 FROM personas WHERE project_id = $1 AND complaints IS NULL)
+       AND (EXISTS (SELECT 1 FROM personas WHERE project_id = $1 AND complaints IS NULL)
+         OR EXISTS (SELECT 1 FROM personas p, jsonb_array_elements(p.complaints) c
+                    WHERE p.project_id = $1 GROUP BY c->>'quote' HAVING count(*) > 1))
        AND (complaints_started_at IS NULL OR complaints_started_at < now() - interval '3 minutes')
      RETURNING id`,
     [projectId],
@@ -453,6 +456,17 @@ export interface MessageRow {
   sources: Complaint[] | null;
   created_at: Date;
 }
+
+/** A message as the chat shows it. */
+export interface MessageView {
+  id: string;
+  role: MessageRow["role"];
+  content: string;
+  images: ImageView[];
+  sources: Complaint[];
+}
+
+export const messageView = (m: MessageRow): MessageView => ({ id: m.id, role: m.role, content: m.content, images: m.attachments.map(imageView), sources: m.sources ?? [] });
 
 /** No sources is null in the database, not an empty list. */
 const stored = (sources: Complaint[]) => (sources.length ? JSON.stringify(sources) : null);

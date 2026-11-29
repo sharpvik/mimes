@@ -13,6 +13,7 @@ import { TypingDots } from "@/components/ds/chat";
 import { ConfidenceMeter } from "@/components/ds/ConfidenceMeter";
 import { Icon } from "@/components/ds/Icon";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
+import { QuoteBlock, SourceLink } from "@/components/ds/Quote";
 import { ScoreBar } from "@/components/ds/ScoreBar";
 import { matchMissingComplaints } from "@/lib/complaint-runs";
 import type { Complaint } from "@/lib/complaints";
@@ -266,12 +267,7 @@ function PainPoints({ text, complaints }: { text?: string; complaints: Complaint
       {complaints.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: text ? 16 : 0 }}>
           {complaints.map((c) => (
-            <div key={c.quote} style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 12, borderLeft: "2px solid var(--border-strong)" }}>
-              <span style={{ font: "400 14px/20px var(--font-sans)", textWrap: "pretty" }}>&ldquo;{c.quote}&rdquo;</span>
-              <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>
-                {c.theme} · <a href={c.source_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit" }}>{c.source_platform}</a>
-              </span>
-            </div>
+            <QuoteBlock key={c.quote} caption={<>{c.theme} · <SourceLink href={c.source_url}>{c.source_platform}</SourceLink></>}>{c.quote}</QuoteBlock>
           ))}
         </div>
       )}

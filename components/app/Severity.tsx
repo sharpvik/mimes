@@ -6,6 +6,7 @@ import { CardHeading } from "@/components/app/CardHeading";
 import { Badge } from "@/components/ds/Badge";
 import { Card } from "@/components/ds/Card";
 import { Icon } from "@/components/ds/Icon";
+import { QuoteBlock, SourceLink } from "@/components/ds/Quote";
 import { ScoreBar } from "@/components/ds/ScoreBar";
 import type { ProjectRow } from "@/lib/data";
 import { NO_EVIDENCE } from "@/lib/engine";
@@ -179,10 +180,5 @@ function Theme({ theme: t }: { theme: ProblemSeverity["complaint_themes"][number
 }
 
 function Quote({ e }: { e: ProblemSeverity["complaint_themes"][number]["evidence"][number] }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 12, borderLeft: "2px solid var(--border-strong)" }}>
-      <span style={{ font: "400 14px/20px var(--font-sans)", textWrap: "pretty" }}>&ldquo;{e.quote}&rdquo;</span>
-      <a href={e.source_url!} target="_blank" rel="noopener noreferrer nofollow" style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>{e.source_platform}</a>
-    </div>
-  );
+  return <QuoteBlock caption={<SourceLink href={e.source_url!}>{e.source_platform}</SourceLink>}>{e.quote}</QuoteBlock>;
 }
