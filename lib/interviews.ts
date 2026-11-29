@@ -4,7 +4,7 @@ import type { ReasoningEffort } from "openai/resources/shared";
 import { imageParts, imagesPhrase } from "./attachments";
 import { painPointsSection } from "./complaints";
 import * as data from "./data";
-import { asList, personaView } from "./persona";
+import { asList, asText, personaView } from "./persona";
 
 // Personas answer interviews and panel questions through OpenAI's Responses
 // API. Transcripts live in Postgres, so nothing is stored at OpenAI
@@ -87,9 +87,6 @@ function projectBrief(p: data.ProjectRow, personas: data.PersonaRow[]): string {
   ].filter(Boolean).join("\n\n");
 }
 
-/** The engine types key_characteristics loosely: only text is worth saying. */
-const textOf = (v: unknown) => (typeof v === "string" ? v : undefined);
-
 /**
  * Who this persona is, from the full profile when there is one, else the
  * sketch: everything that shapes how they'd answer. Left out on purpose: the
@@ -120,13 +117,13 @@ function personaBrief(x: data.PersonaRow): string {
       ["What you value", list(ps?.values)],
       ["What drives you", list(ps?.motivations) || v.motivation],
       ["What frustrates you", list(ps?.frustrations)],
-      ["How much this problem bothers you", textOf(k.problem_intensity)],
-      ["How soon you need it solved", textOf(k.time_horizon)],
+      ["How much this problem bothers you", asText(k.problem_intensity)],
+      ["How soon you need it solved", asText(k.time_horizon)],
       ["What you do about it today, or could turn to instead", list(m?.competitive_threats)],
-      ["Your budget for something like this", textOf(k.budget_range)],
-      ["Who decides on a purchase like this", textOf(k.decision_authority)],
-      ["You and technology", textOf(k.tech_comfort)],
-      ["Trying something new", textOf(k.risk_tolerance)],
+      ["Your budget for something like this", asText(k.budget_range)],
+      ["Who decides on a purchase like this", asText(k.decision_authority)],
+      ["You and technology", asText(k.tech_comfort)],
+      ["Trying something new", asText(k.risk_tolerance)],
       ["Where you hear about new things", list(m?.marketing_channels)],
       ["Where this product might fit your life", f?.ai_generated_content?.solution_narrative],
       ["Your group", [x.segment_name, x.segment.description].filter(Boolean).join(": ")],

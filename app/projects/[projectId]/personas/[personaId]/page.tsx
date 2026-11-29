@@ -14,6 +14,7 @@ import { ConfidenceMeter } from "@/components/ds/ConfidenceMeter";
 import { Icon } from "@/components/ds/Icon";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import { ScoreBar } from "@/components/ds/ScoreBar";
+import { matchMissingComplaints } from "@/lib/complaint-runs";
 import type { Complaint } from "@/lib/complaints";
 import * as data from "@/lib/data";
 import type { Persona } from "@/lib/engine-types";
@@ -36,6 +37,7 @@ async function Profile({ params }: Pick<PageProps<"/projects/[projectId]/persona
   const { projectId, personaId } = await params;
   const row = await data.getPersona(projectId, personaId);
   if (!row) notFound();
+  await matchMissingComplaints(projectId);
   const v = personaView(row);
   const full = row.full_profile;
   const base = `/projects/${projectId}`;

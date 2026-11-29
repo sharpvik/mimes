@@ -1,5 +1,6 @@
 import type { PersonaRow } from "./data";
 import type { ProblemSeverity } from "./engine-types";
+import { asText } from "./persona";
 
 // Complaints the severity run found online, matched to the personas who
 // would say them about their own lives. The model call is in
@@ -51,8 +52,6 @@ export function collectQuotes(severity: ProblemSeverity | null | undefined): Com
 const personaLabel = (i: number) => `P${i + 1}`;
 const quoteLabel = (i: number) => `Q${i + 1}`;
 
-const trait = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
-
 /** The personas and quotes as the assigner reads them, under short labels it can't misspell. */
 export function assignerInput(personas: PersonaRow[], quotes: Complaint[]) {
   const people = personas.map((p, i) => {
@@ -61,9 +60,9 @@ export function assignerInput(personas: PersonaRow[], quotes: Complaint[]) {
     const facts = [
       f?.demographics?.occupation || p.preview?.occupation,
       `segment "${p.segment_name}"${p.segment.description ? `: ${p.segment.description}` : ""}`,
-      trait(p.segment.driving_motivation || p.preview?.driving_motivation),
-      trait(k.problem_intensity) && `problem intensity: ${trait(k.problem_intensity)}`,
-      trait(f?.ai_generated_content?.pain_point_analysis),
+      asText(p.segment.driving_motivation) ?? asText(p.preview?.driving_motivation),
+      asText(k.problem_intensity) && `problem intensity: ${asText(k.problem_intensity)}`,
+      asText(f?.ai_generated_content?.pain_point_analysis),
     ].filter(Boolean);
     return `${personaLabel(i)}: ${f?.name || p.persona_name} (${p.segment_type}). ${facts.join(". ")}`;
   });

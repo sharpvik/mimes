@@ -186,12 +186,23 @@ export async function startSeverityRun(id: string): Promise<Date | undefined> {
   return row?.started;
 }
 
-export async function saveSeverity(id: string, started: Date, severity: ProblemSeverity) {
-  await query(
-    `UPDATE projects SET severity = $3, severity_status = 'ready', severity_error = NULL
-     WHERE id = $1 AND severity_started_at = $2`,
+/**
+ * Saves the score unless a newer run replaced this one; false when it did.
+ * Complaints matched from the old score go with it, so a persona never
+ * speaks from quotes the project no longer has, even if the new match fails.
+ */
+export async function saveSeverity(id: string, started: Date, severity: ProblemSeverity): Promise<boolean> {
+  const row = await one<{ saved: number }>(
+    `WITH saved AS (
+       UPDATE projects SET severity = $3, severity_status = 'ready', severity_error = NULL
+       WHERE id = $1 AND severity_started_at = $2 RETURNING id
+     ), cleared AS (
+       UPDATE personas SET complaints = NULL WHERE project_id IN (SELECT id FROM saved)
+     )
+     SELECT count(*)::int AS saved FROM saved`,
     [id, started, severity],
   );
+  return !!row?.saved;
 }
 
 /** Marks the run failed; the last good score, if any, stays to be shown. */
@@ -297,6 +308,24 @@ export async function saveFullProfile(personaId: string, profile: Persona) {
 
 export async function failFullRun(personaId: string, error: string) {
   await query("UPDATE personas SET full_status = 'failed', full_error = $2 WHERE id = $1", [personaId, error]);
+}
+
+/**
+ * Claims a match for a project with a score and personas never matched to it
+ * (scored before matching existed, or the last match failed). False when
+ * there's nothing to match, or a match started in the last few minutes.
+ */
+export async function claimComplaintsMatch(projectId: string): Promise<boolean> {
+  if (!isUuid(projectId)) return false;
+  const row = await one<{ id: string }>(
+    `UPDATE projects SET complaints_started_at = now()
+     WHERE id = $1 AND severity IS NOT NULL
+       AND EXISTS (SELECT 1 FROM personas WHERE project_id = $1 AND complaints IS NULL)
+       AND (complaints_started_at IS NULL OR complaints_started_at < now() - interval '3 minutes')
+     RETURNING id`,
+    [projectId],
+  );
+  return !!row;
 }
 
 /**

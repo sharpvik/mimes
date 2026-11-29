@@ -95,6 +95,14 @@ describe("assignerInput", () => {
     expect(input.text).toContain('P1: Rosa (Business). segment "Solo clinic owners": Run 1–3 rooms. problem intensity: Very High');
     expect(input.text).toContain("Q2 [Revenue]: y");
   });
+
+  it("falls back to the preview's motivation when the segment's isn't text", () => {
+    const dev = persona("c", "Dev", {
+      segment: { segment_id: "c", name: "Runners", persona_name: "Dev", driving_motivation: ["not", "text"] as unknown as string },
+      preview: { preview_name: "Dev", driving_motivation: "Wants early slots before long runs" },
+    });
+    expect(assignerInput([dev], []).text).toContain("Wants early slots before long runs");
+  });
 });
 
 describe("painPointsSection", () => {

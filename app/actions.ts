@@ -8,6 +8,7 @@ import { pointsFromInterview, pointsFromPanel } from "@/lib/action-points";
 import { deleteAbandonedAttachments, MAX_IMAGES, saveAttachment } from "@/lib/attachments";
 import { analyzeProject, EngineError } from "@/lib/engine";
 import { readLogo, removeLogo, saveLogo } from "@/lib/logos";
+import { matchMissingComplaints } from "@/lib/complaint-runs";
 import { ChatError, compactInterview, interviewOpener, interviewReply, panelReply } from "@/lib/interviews";
 import { portraitsEnabled, runPortraits } from "@/lib/portraits";
 import { runFullProfile, runSegments, runSeverity } from "@/lib/runs";
@@ -179,6 +180,7 @@ const messageView = (m: data.MessageRow): ChatMessageView => ({ id: m.id, role: 
 
 /** The persona's opening line, once, for an interview with no messages yet. */
 export async function startInterviewAction(projectId: string, personaId: string): Promise<ChatResult> {
+  await matchMissingComplaints(projectId);
   if ((await data.listMessages(personaId)).length) return { messages: [] };
   try {
     const reply = await interviewOpener(projectId, personaId);
@@ -221,6 +223,7 @@ export async function setPanelMemberAction(projectId: string, personaId: string,
 }
 
 export async function askPanelAction(projectId: string, question: string, imageIds: string[] = []): Promise<{ roundId?: string; personaIds?: string[]; images?: data.ImageView[]; error?: string }> {
+  await matchMissingComplaints(projectId);
   const q = question.trim().slice(0, MAX_MESSAGE);
   const { images, error } = await pickedImages(projectId, imageIds);
   if (!images) return { error };

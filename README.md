@@ -73,7 +73,7 @@ deploying, and skips the deploy if they fail.
 - `lib/complaint-runs.ts`, `lib/complaints.ts`: match the complaints the severity run found online to the
   personas who'd say them about their own lives (several may share one), whenever a new score or new
   personas arrive. Each persona speaks from its matches in interviews and panels, retold in its own
-  words, and its Insights tab shows them under Pain points.
+  words. Once it has a full profile, its Insights tab shows them under Pain points.
 - Every model call logs its tokens (input, cached, output, reasoning) to the `ai_usage` table.
 - `lib/data.ts`, `lib/db.ts`: Postgres access. The schema lives in `migrations/`.
 - `lib/storage.ts`, `lib/portraits.ts`, `lib/logos.ts`: the bucket, OpenAI portraits, project logos.

@@ -50,7 +50,8 @@ export async function runSeverity(projectId: string, started: Date) {
       solution: p.analysis.solution,
       projectName: p.name,
     });
-    await data.saveSeverity(projectId, started, severity);
+    // A newer run replaced this one: it does the matching.
+    if (!(await data.saveSeverity(projectId, started, severity))) return;
   } catch (e) {
     console.error("severity run failed", projectId, e);
     await data.failSeverityRun(projectId, started, message(e));
@@ -87,5 +88,8 @@ export async function runFullProfile(projectId: string, personaId: string) {
   } catch (e) {
     console.error("full profile run failed", personaId, e);
     await data.failFullRun(personaId, message(e));
+    return;
   }
+  // The full profile says far more about whose complaints these are than the sketch did.
+  await assignComplaints(projectId);
 }

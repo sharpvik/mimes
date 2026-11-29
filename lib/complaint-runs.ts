@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
 import { type Assignment, assignerInput, assignmentSchema, collectQuotes, parseAssignments } from "./complaints";
@@ -36,14 +37,24 @@ export async function assignComplaints(projectId: string) {
         input: input.text,
         text: { format: { type: "json_schema", name: "complaints", schema: assignmentSchema(input.personaLabels, input.quoteLabels), strict: true } },
         reasoning: { effort: ASSIGN_REASONING },
-        max_output_tokens: 4000,
+        // Reasoning counts against it too; a cut-off answer is thrown away below, not half-saved.
+        max_output_tokens: 8000,
         store: false,
       });
       await data.logUsage(projectId, "complaints", CHAT_MODEL, usageOf(res));
+      if (res.status === "incomplete") throw new Error(`answer cut off: ${res.incomplete_details?.reason ?? "unknown"}`);
       assignments = (JSON.parse(res.output_text) as { assignments: Assignment[] }).assignments;
     }
     await data.saveComplaints(projectId, severity, parseAssignments(assignments, personas, quotes));
   } catch (e) {
     console.error("complaints assignment failed", projectId, e);
   }
+}
+
+/**
+ * Matches personas that never were, in the background: projects scored before
+ * matching existed, and matches that failed. Cheap when there's nothing to do.
+ */
+export async function matchMissingComplaints(projectId: string) {
+  if (await data.claimComplaintsMatch(projectId)) after(() => assignComplaints(projectId));
 }

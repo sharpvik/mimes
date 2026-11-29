@@ -106,20 +106,15 @@ const project = {
   },
 };
 
-// The recorded severity response for this very idea, and its quotes matched
-// to the personas as lib/complaint-runs.ts would (patients and the reseller get none).
+// The recorded severity response for this very idea, and quotes from it picked
+// by hand the way lib/complaint-runs.ts matches them (patients and the reseller get none).
 const severity = JSON.parse(await readFile(new URL("../docs/api-examples/problem-severity-enhance.response.json", import.meta.url), "utf8")).data;
-const quotes = new Map();
-for (const t of severity.complaint_themes) {
-  for (const e of t.evidence) {
-    if (e.source_url && !quotes.has(e.quote)) quotes.set(e.quote, { quote: e.quote, theme: t.theme, source_url: e.source_url, source_platform: e.source_platform });
-  }
-}
-const matching = (...parts) => [...quotes.values()].filter((q) => parts.some((p) => q.quote.includes(p)));
+const evidence = severity.complaint_themes.flatMap((t) => t.evidence.map((e) => ({ quote: e.quote, theme: t.theme, source_url: e.source_url, source_platform: e.source_platform })));
+const pick = (...starts) => starts.map((s) => evidence.find((e) => e.quote.startsWith(s)));
 const complaints = {
-  "Rosa Lindqvist": matching("more than the session fee", "hundreds of dollars a month", "perishable inventory", "unpaid hour", "never get filled"),
-  "Maya Okafor": matching("after the reminder fires", "Frees my time up", "phone-heavy outreach", "Replacing outbound phone calls", "never get filled", "should have been filled automatically"),
-  "Sam Rivera": matching("never get filled", "hemorrhaging appointments"),
+  "Rosa Lindqvist": pick("A no-show costs a massage therapist", "No-shows cost most solo", "The bill climbs so quickly", "Late cancellations that never get filled"),
+  "Maya Okafor": pick("Last-minute cancellations leave", "Late cancellations that never get filled", "What happens after the reminder fires", "Replacing outbound phone calls"),
+  "Sam Rivera": pick("Late cancellations that never get filled", "If your schedule is hemorrhaging"),
 };
 
 const client = new pg.Client({ connectionString: process.env.DB_URL });
