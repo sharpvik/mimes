@@ -95,6 +95,9 @@ export function urgencyLevel(text: unknown): SegmentLevel | undefined {
 /** A segment's 0–1 score, or undefined when the engine didn't compute it: it sends 0 then, not null. */
 export const segmentScore = (v: number | undefined) => (typeof v === "number" && v > 0 ? v : undefined);
 
+/** A loosely typed engine field, when it holds text worth saying. */
+export const asText = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+
 export const asList = (v: string[] | string | undefined): string[] =>
   Array.isArray(v) ? v : v ? v.split(/\s*[,;]\s*/).filter(Boolean) : [];
 

@@ -30,8 +30,7 @@ jobs:
       # Also typechecks, and prerenders every route without a database.
       - run: npm run build
 
-      # When there are tests, run them here:
-      # - run: npm test
+      - run: npm test
 
   images:
     name: docker images
