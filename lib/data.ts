@@ -1,4 +1,5 @@
 import "server-only";
+import type { Complaint } from "./complaints";
 import { one, query, transaction } from "./db";
 import type { Persona, PreviewPersona, ProblemSeverity, ProjectAnalysis, Segment, SegmentAnalysis, SegmentType } from "./engine-types";
 
@@ -53,6 +54,8 @@ export interface PersonaRow {
   /** Running summary of the interview up to and including message `interview_summary_through`. */
   interview_summary: string | null;
   interview_summary_through: string | null;
+  /** Complaints from the web matched to this persona; null until they're matched. */
+  complaints: Complaint[] | null;
 }
 
 export interface ProjectInput {
@@ -294,6 +297,20 @@ export async function saveFullProfile(personaId: string, profile: Persona) {
 
 export async function failFullRun(personaId: string, error: string) {
   await query("UPDATE personas SET full_status = 'failed', full_error = $2 WHERE id = $1", [personaId, error]);
+}
+
+/**
+ * Stores matched complaints, but only while the severity they came from is
+ * still the project's: a run overtaken by a newer score writes nothing, and
+ * personas replaced since are gone, so they can't be written either.
+ */
+export async function saveComplaints(projectId: string, severity: ProblemSeverity, byPersona: { id: string; complaints: Complaint[] }[]) {
+  await query(
+    `UPDATE personas p SET complaints = v.complaints
+     FROM projects pr, jsonb_to_recordset($3::jsonb) AS v(id uuid, complaints jsonb)
+     WHERE p.id = v.id AND p.project_id = $1 AND pr.id = $1 AND pr.severity = $2::jsonb`,
+    [projectId, JSON.stringify(severity), JSON.stringify(byPersona)],
+  );
 }
 
 // Portraits

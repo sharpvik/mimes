@@ -1,4 +1,5 @@
 import "server-only";
+import { assignComplaints } from "./complaint-runs";
 import * as data from "./data";
 import { analyzeSegments, EngineError, enhanceProblemSeverity } from "./engine";
 import { portraitsEnabled, runPortraits } from "./portraits";
@@ -28,11 +29,14 @@ export async function runSegments(projectId: string) {
     await data.failSegmentsRun(projectId, message(e));
     return;
   }
-  // New personas get their portraits straight away.
-  if (portraitsEnabled()) {
-    const ids = (await data.listPersonas(projectId)).map((p) => p.id);
-    await runPortraits(projectId, await data.startPortraitRuns(projectId, ids));
-  }
+  // New personas get their portraits and the project's complaints straight away.
+  await Promise.all([portraits(projectId), assignComplaints(projectId)]);
+}
+
+async function portraits(projectId: string) {
+  if (!portraitsEnabled()) return;
+  const ids = (await data.listPersonas(projectId)).map((p) => p.id);
+  await runPortraits(projectId, await data.startPortraitRuns(projectId, ids));
 }
 
 /** Scores how severe the problem is from complaints the engine finds online. Needs the analysis's problem statement. */
@@ -50,7 +54,10 @@ export async function runSeverity(projectId: string, started: Date) {
   } catch (e) {
     console.error("severity run failed", projectId, e);
     await data.failSeverityRun(projectId, started, message(e));
+    return;
   }
+  // New complaints go to the personas the project already has.
+  await assignComplaints(projectId);
 }
 
 export async function runFullProfile(projectId: string, personaId: string) {

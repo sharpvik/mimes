@@ -13,6 +13,10 @@ segments and personas come from the Python AI engine described in
 portraits run on OpenAI from this app. The UI
 follows the design system in `design/` (ported to `components/ds/`).
 
+## Tests
+
+`npm test` runs the unit tests (vitest), as CI does on every pull request.
+
 ## Local development
 
 Postgres and an S3 stand-in run in Docker; the app runs as a live dev server.
@@ -66,6 +70,10 @@ deploying, and skips the deploy if they fail.
   summary plus the last 16 messages, and the shared project prefix is prompt-cached.
 - `lib/action-points.ts`: reads each interview exchange and each finished panel round, after the
   response, and records or reinforces action points with their quotes.
+- `lib/complaint-runs.ts`, `lib/complaints.ts`: match the complaints the severity run found online to the
+  personas who'd say them about their own lives (several may share one), whenever a new score or new
+  personas arrive. Each persona speaks from its matches in interviews and panels, retold in its own
+  words, and its Insights tab shows them under Pain points.
 - Every model call logs its tokens (input, cached, output, reasoning) to the `ai_usage` table.
 - `lib/data.ts`, `lib/db.ts`: Postgres access. The schema lives in `migrations/`.
 - `lib/storage.ts`, `lib/portraits.ts`, `lib/logos.ts`: the bucket, OpenAI portraits, project logos.

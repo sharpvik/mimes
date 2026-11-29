@@ -6,6 +6,7 @@
 //
 // Apply the migrations first (npm run db:migrate), then:
 //   node --env-file=.env.local scripts/seed-demo.mjs
+import { readFile } from "node:fs/promises";
 import pg from "pg";
 
 if (!process.env.DB_URL?.includes("localhost")) {
@@ -105,23 +106,40 @@ const project = {
   },
 };
 
+// The recorded severity response for this very idea, and its quotes matched
+// to the personas as lib/complaint-runs.ts would (patients and the reseller get none).
+const severity = JSON.parse(await readFile(new URL("../docs/api-examples/problem-severity-enhance.response.json", import.meta.url), "utf8")).data;
+const quotes = new Map();
+for (const t of severity.complaint_themes) {
+  for (const e of t.evidence) {
+    if (e.source_url && !quotes.has(e.quote)) quotes.set(e.quote, { quote: e.quote, theme: t.theme, source_url: e.source_url, source_platform: e.source_platform });
+  }
+}
+const matching = (...parts) => [...quotes.values()].filter((q) => parts.some((p) => q.quote.includes(p)));
+const complaints = {
+  "Rosa Lindqvist": matching("more than the session fee", "hundreds of dollars a month", "perishable inventory", "unpaid hour", "never get filled"),
+  "Maya Okafor": matching("after the reminder fires", "Frees my time up", "phone-heavy outreach", "Replacing outbound phone calls", "never get filled", "should have been filled automatically"),
+  "Sam Rivera": matching("never get filled", "hemorrhaging appointments"),
+};
+
 const client = new pg.Client({ connectionString: process.env.DB_URL });
 await client.connect();
 try {
   await client.query("BEGIN");
   await client.query("DELETE FROM projects WHERE name = $1", [project.name]);
   const { rows: [{ id }] } = await client.query(
-    `INSERT INTO projects (name, business_idea, region, development_stage, test_focus, analysis, analysis_ms, segments_status, segments)
-     VALUES ($1, $2, $3, $4, $5, $6, 9400, 'ready', $7) RETURNING id`,
-    [project.name, project.business_idea, project.region, project.development_stage, ["Pain points", "Pricing"], project.analysis, JSON.stringify(segments.map((s) => s.segment))],
+    `INSERT INTO projects (name, business_idea, region, development_stage, test_focus, analysis, analysis_ms, segments_status, segments, severity, severity_status)
+     VALUES ($1, $2, $3, $4, $5, $6, 9400, 'ready', $7, $8, 'ready') RETURNING id`,
+    [project.name, project.business_idea, project.region, project.development_stage, ["Pain points", "Pricing"], project.analysis, JSON.stringify(segments.map((s) => s.segment)), severity],
   );
   const ids = [];
   for (const [i, s] of segments.entries()) {
     const f = full[s.segment.persona_name] ?? null;
     const { rows: [row] } = await client.query(
-      `INSERT INTO personas (project_id, rank, segment_id, segment_name, persona_name, segment_type, segment, preview, full_profile, full_status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-      [id, i + 1, s.segment.segment_id, s.segment.name, s.segment.persona_name, s.preview.segment_type, s.segment, s.preview, f, f ? "ready" : "none"],
+      `INSERT INTO personas (project_id, rank, segment_id, segment_name, persona_name, segment_type, segment, preview, full_profile, full_status, complaints)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+      [id, i + 1, s.segment.segment_id, s.segment.name, s.segment.persona_name, s.preview.segment_type, s.segment, s.preview, f, f ? "ready" : "none",
+        JSON.stringify(complaints[s.segment.persona_name] ?? [])],
     );
     ids.push(row.id);
   }

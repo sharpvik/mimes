@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:migrate": "docker build -q -t mimes-migrate migrations >/dev/null && docker run --rm -e DB_URL=\"${MIGRATE_DB_URL:-postgres://postgres:dev@host.docker.internal:5433/mimes?sslmode=disable}\" mimes-migrate",
-    "db:new": "docker run --rm -v \"$PWD/migrations:/migrations\" -e DBMATE_MIGRATIONS_DIR=/migrations ghcr.io/amacneil/dbmate:2.38.2 new"
+    "db:new": "docker run --rm -v \"$PWD/migrations:/migrations\" -e DBMATE_MIGRATIONS_DIR=/migrations ghcr.io/amacneil/dbmate:2.38.2 new",
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1179.0",
@@ -21,13 +22,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

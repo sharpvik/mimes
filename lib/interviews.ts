@@ -2,6 +2,7 @@ import "server-only";
 import OpenAI from "openai";
 import type { ReasoningEffort } from "openai/resources/shared";
 import { imageParts, imagesPhrase } from "./attachments";
+import { painPointsSection } from "./complaints";
 import * as data from "./data";
 import { asList, personaView } from "./persona";
 
@@ -86,29 +87,52 @@ function projectBrief(p: data.ProjectRow, personas: data.PersonaRow[]): string {
   ].filter(Boolean).join("\n\n");
 }
 
-/** Who this persona is, from the full profile when there is one, else the sketch. */
+/** The engine types key_characteristics loosely: only text is worth saying. */
+const textOf = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+/**
+ * Who this persona is, from the full profile when there is one, else the
+ * sketch: everything that shapes how they'd answer. Left out on purpose: the
+ * founder-facing advice (positioning, channel recommendations) and the
+ * market sizing, which would have the persona pitch or size its own market.
+ */
 function personaBrief(x: data.PersonaRow): string {
   const f = x.full_profile;
   const d = f?.demographics;
   const ps = f?.psychographics;
+  const m = f?.market_insights;
+  const k = x.segment.key_characteristics ?? {};
   const v = personaView(x);
-  return section(`You are ${v.name}${v.age ? `, ${v.age}` : ""}`, [
-    ["Work", v.occupation],
-    ["Lives in", v.location],
-    ["Gender", d?.gender || (x.segment.segment_gender !== "Mixed" ? x.segment.segment_gender : undefined)],
-    ["Education", d?.education],
-    ["Income", d?.income],
-    ["Family", d?.family_status],
-    ["Languages", d?.languages],
-    ["About you", f?.ai_generated_content?.bio || x.preview?.preview_description],
-    ["How you spend", f?.market_insights?.spending_behavior],
-    ["What you want", list(ps?.goals)],
-    ["What you value", list(ps?.values)],
-    ["What drives you", list(ps?.motivations) || v.motivation],
-    ["What frustrates you", list(ps?.frustrations)],
-    ["Where this product might fit your life", f?.ai_generated_content?.solution_narrative],
-    ["Your group", [x.segment_name, x.segment.description].filter(Boolean).join(": ")],
-  ]);
+  return [
+    section(`You are ${v.name}${v.age ? `, ${v.age}` : ""}`, [
+      ["Work", v.occupation],
+      ["Lives in", v.location],
+      ["Gender", d?.gender || (x.segment.segment_gender !== "Mixed" ? x.segment.segment_gender : undefined)],
+      ["Education", d?.education],
+      ["Income", [d?.income, d?.income_source].filter(Boolean).join(", from ")],
+      ["Family", d?.family_status],
+      ["Languages", d?.languages],
+      ["About you", f?.ai_generated_content?.bio || x.preview?.preview_description],
+      ["Your personality", list(ps?.personality_traits)],
+      ["How you live", list(ps?.lifestyle_preferences)],
+      ["How you spend", m?.spending_behavior],
+      ["What you want", list(ps?.goals)],
+      ["What you value", list(ps?.values)],
+      ["What drives you", list(ps?.motivations) || v.motivation],
+      ["What frustrates you", list(ps?.frustrations)],
+      ["How much this problem bothers you", textOf(k.problem_intensity)],
+      ["How soon you need it solved", textOf(k.time_horizon)],
+      ["What you do about it today, or could turn to instead", list(m?.competitive_threats)],
+      ["Your budget for something like this", textOf(k.budget_range)],
+      ["Who decides on a purchase like this", textOf(k.decision_authority)],
+      ["You and technology", textOf(k.tech_comfort)],
+      ["Trying something new", textOf(k.risk_tolerance)],
+      ["Where you hear about new things", list(m?.marketing_channels)],
+      ["Where this product might fit your life", f?.ai_generated_content?.solution_narrative],
+      ["Your group", [x.segment_name, x.segment.description].filter(Boolean).join(": ")],
+    ]),
+    painPointsSection(f?.ai_generated_content?.pain_point_analysis, x.complaints),
+  ].filter(Boolean).join("\n\n");
 }
 
 async function context(projectId: string, personaId: string) {

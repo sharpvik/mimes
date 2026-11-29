@@ -14,6 +14,7 @@ import { ConfidenceMeter } from "@/components/ds/ConfidenceMeter";
 import { Icon } from "@/components/ds/Icon";
 import { PersonaAvatar } from "@/components/ds/PersonaAvatar";
 import { ScoreBar } from "@/components/ds/ScoreBar";
+import type { Complaint } from "@/lib/complaints";
 import * as data from "@/lib/data";
 import type { Persona } from "@/lib/engine-types";
 import { asList, formatSize, personaView, segmentScore } from "@/lib/persona";
@@ -217,7 +218,7 @@ function FullProfile({ row, full, firstName }: { row: data.PersonaRow; full: Per
       label: "Insights",
       content: (
         <div className="grid-2">
-          {ai.pain_point_analysis && <Prose title="Pain points" text={ai.pain_point_analysis} />}
+          <PainPoints text={ai.pain_point_analysis} complaints={row.complaints ?? []} />
           {ai.solution_narrative && <Prose title="How your idea fits" text={ai.solution_narrative} />}
           {ai.competitive_positioning && <Prose title="Positioning" text={ai.competitive_positioning} />}
           {typeof ai.channel_recommendations === "string" ? ai.channel_recommendations && <Prose title="Reaching them" text={ai.channel_recommendations} />
@@ -255,11 +256,33 @@ function List({ title, items, icon }: { title: string; items: string[]; icon: st
   );
 }
 
-function Prose({ title, text }: { title: string; text: string }) {
+/** What hurts, from the profile, and the complaints from the web this persona now speaks from. */
+function PainPoints({ text, complaints }: { text?: string; complaints: Complaint[] }): ReactNode {
+  if (!text && !complaints.length) return null;
+  return (
+    <Prose title="Pain points" text={text}>
+      {complaints.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: text ? 16 : 0 }}>
+          {complaints.map((c) => (
+            <div key={c.quote} style={{ display: "flex", flexDirection: "column", gap: 2, paddingLeft: 12, borderLeft: "2px solid var(--border-strong)" }}>
+              <span style={{ font: "400 14px/20px var(--font-sans)", textWrap: "pretty" }}>&ldquo;{c.quote}&rdquo;</span>
+              <span style={{ font: "var(--type-caption)", color: "var(--text-tertiary)" }}>
+                {c.theme} · <a href={c.source_url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: "inherit" }}>{c.source_platform}</a>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Prose>
+  );
+}
+
+function Prose({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return (
     <Card>
       <div style={{ font: "var(--type-title)", marginBottom: 10 }}>{title}</div>
-      <p style={{ margin: 0, font: "var(--type-body)", color: "var(--text-secondary)", textWrap: "pretty", whiteSpace: "pre-line" }}>{text}</p>
+      {text && <p style={{ margin: 0, font: "var(--type-body)", color: "var(--text-secondary)", textWrap: "pretty", whiteSpace: "pre-line" }}>{text}</p>}
+      {children}
     </Card>
   );
 }
